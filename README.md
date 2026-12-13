@@ -73,7 +73,7 @@ Profiles:
   Base desktop apps (PCManFM, pavucontrol, rofi, picom, Kitty, Alacritty,
   xfce4-terminal) are included.
 - `dev` — lean + VS Code + mise + Playwright Chromium + opencode.
-- `full` — dev + Firefox (Debian `firefox-esr`), mpv, zathura (PDF) and imv
+- `full` — dev + Firefox (Debian `firefox-esr`), mpv, zathura + zathura-pdf-poppler and imv
   (images). The base desktop apps are already in `lean`/`dev`.
 
 ---

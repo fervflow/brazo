@@ -53,7 +53,7 @@ Options:
 Profiles:
   lean  X11 + Awesome + terminal + shell + git. No editor/toolchains.
   dev   lean + VS Code + mise (Node/Python/pnpm) + Playwright Chromium + opencode.
-  full  dev + Firefox, mpv (video), zathura (PDF) and imv (images).
+  full  dev + Firefox, mpv (video), zathura + zathura-pdf-poppler (PDF) and imv (images).
 
 Examples:
   ./install.sh --dry-run --profile dev --user yourname
