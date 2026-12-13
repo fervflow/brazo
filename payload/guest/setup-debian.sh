@@ -5,6 +5,11 @@ export DEBIAN_FRONTEND=noninteractive
 
 echo 'force-unsafe-io' > /etc/dpkg/dpkg.cfg.d/90-proot-unsafe-io
 
+# There is no systemd in the guest; refuse service starts instead of letting
+# package postinst scripts fail on them.
+printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d
+chmod 0755 /usr/sbin/policy-rc.d
+
 apt-get update
 apt-get install -y --no-install-recommends \
   sudo locales tzdata curl wget ca-certificates gnupg xz-utils unzip git nano \
