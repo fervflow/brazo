@@ -191,7 +191,10 @@ phase_distro() {
       run curl -fL "http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz.md5" -o "$tarball.md5"
     fi
     if (( ! DRY_RUN )); then
-      ( cd "$cache" && md5sum -c "$(basename "$tarball").md5" ) || die "Arch Linux ARM tarball checksum failed"
+      local expected actual
+      expected=$(awk '{ print $1; exit }' "$tarball.md5")
+      actual=$(md5sum "$tarball" | awk '{ print $1 }')
+      [[ -n $expected && $expected == "$actual" ]] || die "Arch Linux ARM tarball checksum failed"
     fi
     if pd_is_modern; then
       run proot-distro install --name "$NAME" "$tarball"
