@@ -1,0 +1,25 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  shell-and-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install shellcheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: Shell syntax
+        run: |
+          find . -path ./.git -prune -o -type f \
+            \( -name '*.sh' -o -name 'install.sh' -o -name 'slate' -o -name 'slate-*' \
+               -o -name 'start-awesome' -o -name 'setup-*' \) -print0 \
+            | xargs -0 -r -n1 bash -n
+      - name: Shellcheck
+        run: |
+          shellcheck -S warning install.sh lib/*.sh payload/termux/* payload/guest/*.sh \
+            payload/guest/slate-theme payload/guest/slate-doctor payload/guest/start-awesome
+      - name: Tests
+        run: ./tests/run.sh

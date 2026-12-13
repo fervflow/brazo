@@ -1,0 +1,136 @@
+# Daybreak — a warm light theme for Omarchy.
+# Palette sampled from a sunrise over lavender mountains and an indigo forest,
+# then completed with a full, contrast-checked semantic set.
+#
+# Design intent: warm cream paper, deep plum-indigo ink, a bright green-indigo
+# (jade) primary, and a vibrant violet secondary. UI/body text is checked
+# against `background` at 4.5:1 or better; syntax hues sit at 3.6-5.0:1 so they
+# stay punchy and clearly separated by hue.
+
+mode = "light"
+
+# ── Core surfaces ────────────────────────────────────────────────────────────
+# Warm peach-cream paper, with a deliberately tinted feel to soften the screen.
+background        = "#faf1e7"
+# Deeper warm layers: sidebars, status bars, embedded panes.
+dark_background   = "#f2e6d8"
+darker_background = "#e9dac8"
+# Near-white raised layer: code blocks, focused inputs, inset cards.
+lighter_background = "#fff9f2"
+
+# ── Text ─────────────────────────────────────────────────────────────────────
+foreground        = "#3b343d"   # 10.8:1 on background
+dark_foreground   = "#665c75"   #  5.6:1 — punctuation, ghost text, faint UI
+light_foreground  = "#4b4259"   #  8.5:1 — secondary prose, labels
+bright_foreground = "#2e2933"   # 12.7:1 — cursor, strong emphasis
+
+# Inactive / disabled / de-emphasised text.
+muted    = "#77707c"            #  4.3:1 — comments, placeholders, inactive
+disabled = "#8a8098"            #  3.3:1 — never used for essential text
+
+# ── Selection ────────────────────────────────────────────────────────────────
+selection            = "#e4d9f1"   # soft lavender wash (from the mountains)
+selection_background = "#e4d9f1"
+selection_foreground = "#3b343d"   # 9.0:1 on the selection
+
+# ── Accents ──────────────────────────────────────────────────────────────────
+# Primary: bright green-indigo (jade). Readable as text, vivid as a border.
+accent          = "#0a7564"   #  5.0:1 — links, focus, active controls
+accent_bright   = "#16bfa4"   # glow / border / non-text use
+accent_soft     = "#bfe6df"   # tinted fills under accent text
+
+# Secondary: vibrant violet (the sunset catching the ridges).
+lilac           = "#8b3fbf"   #  5.3:1 — plan mode, selected state, tags
+lilac_bright    = "#a86ad9"   # glow / border / non-text use
+lilac_soft      = "#e7dcf7"   # tinted fills under lilac text
+
+# ── ANSI palette (high-chroma, hue-separated, 4.5:1+ on cream) ──────────────
+# Normal slots are vivid mid-tones: distinct hue, high chroma, readable on paper.
+red     = "#cc2447"   # crimson raspberry
+orange  = "#b85c00"   # vivid burnt orange
+yellow  = "#9d7500"   # golden ochre
+green   = "#0f8a46"   # saturated forest green
+cyan    = "#00939c"   # punchy turquoise
+blue    = "#1f5fdd"   # vivid royal blue
+magenta = "#7529b0"   # deep violet
+brown   = "#7b4526"   # warm bark
+
+# Bright slots are richer/deeper so bold text reads as a different weight of the
+# same hue. Keywords use bright_magenta (#a23ad6), a lighter orchid.
+bright_red     = "#a31435"
+bright_orange  = "#964000"
+bright_yellow  = "#7d5800"
+bright_green   = "#0a6b2a"
+bright_cyan    = "#0070b0"
+bright_blue    = "#1a3fa8"
+bright_magenta = "#a23ad6"
+bright_brown   = "#5e341d"
+
+# ── Semantic UI roles ────────────────────────────────────────────────────────
+success = "#0f8a46"
+error   = "#cc2447"
+warning = "#b85c00"
+info    = "#1f5fdd"
+link    = "#0070b0"
+link_visited = "#7529b0"
+
+# Borders and chrome.
+border        = "#e2d4c4"
+border_strong = "#cdbba6"
+focus         = "#0a7564"
+hover         = "#4b4259"
+selected      = "#8b3fbf"
+scrollbar       = "#d8c7b4"
+scrollbar_hover = "#b9a48c"
+
+# Raised / sunken surfaces for apps that want an extra step.
+surface_raised = "#fff9f2"
+surface_sunken = "#f3e7d9"
+
+# ── Code / syntax roles (also consumed by editor templates) ──────────────────
+code_keyword     = "#a23ad6"
+code_string      = "#0f8a46"
+code_number      = "#b85c00"
+code_comment     = "#77707c"
+code_function    = "#1f5fdd"
+code_type        = "#9d7500"
+code_constant    = "#7d5800"
+code_variable    = "#3b343d"
+code_operator    = "#1a3fa8"
+code_punctuation = "#665c75"
+
+# ── Diffs ────────────────────────────────────────────────────────────────────
+diff_added    = "#0f8a46"
+diff_removed  = "#cc2447"
+diff_changed  = "#b85c00"
+diff_added_bg   = "#e3efe4"
+diff_removed_bg = "#f8e1e3"
+
+# ── Agent / chat modes (Build vs Plan must be obvious at a glance) ───────────
+mode_build   = "#0a7564"   # green-indigo
+mode_plan    = "#8b3fbf"   # violet
+mode_review  = "#1f5fdd"   # indigo
+mode_debug   = "#b85c00"   # burnt peach
+mode_accept  = "#9d7500"   # golden ochre
+
+# ── Notifications ────────────────────────────────────────────────────────────
+notification_info    = "#1f5fdd"
+notification_success = "#0f8a46"
+notification_warning = "#b85c00"
+notification_error   = "#cc2447"
+
+# ── Window borders ───────────────────────────────────────────────────────────
+# A sunset gradient: jade → lilac → peach, echoing the wallpaper without noise.
+hyprland_active_border   = "#16bfa4 #a86ad9 #e8a07f 45deg"
+hyprland_inactive_border = "#cdbba6"
+
+# ── Wallpaper anchors (sampled directly; handy for bespoke widgets) ──────────
+wall_sky        = "#ffd1cf"
+wall_peach      = "#ffe4d7"
+wall_cream      = "#fef8f2"
+wall_blush      = "#d8b8d5"
+wall_lavender   = "#a39cc6"
+wall_periwinkle = "#7b85b9"
+wall_mountain   = "#6c72aa"
+wall_forest     = "#45415c"
+wall_night      = "#2c2536"

@@ -1,0 +1,88 @@
+#!/bin/bash
+# slate-theme: switch the Awesome/kitty/rofi palette from an Omarchy colors.toml.
+set -Eeuo pipefail
+
+USER_THEMES="${XDG_CONFIG_HOME:-$HOME/.config}/slate/themes"
+SYSTEM_THEMES="${SLATE_THEME_ROOT:-/usr/local/share/slate/themes}"
+GENERATOR="${HOME}/.local/lib/slate/theme-to-awesome.py"
+[[ -r $GENERATOR ]] || GENERATOR=/usr/local/lib/slate/theme-to-awesome.py
+
+usage() {
+  cat <<'EOF'
+Usage: slate-theme <name>
+       slate-theme --list
+       slate-theme --current
+
+Themes are read from ~/.config/slate/themes/<name>/colors.toml first, then
+/usr/local/share/slate/themes/<name>/colors.toml. A theme may also carry a
+backgrounds/ directory; the first image becomes the wallpaper.
+EOF
+}
+
+list_themes() {
+  {
+    [[ -d $USER_THEMES ]] && find "$USER_THEMES" -mindepth 2 -maxdepth 2 -name colors.toml -printf '%h\n'
+    [[ -d $SYSTEM_THEMES ]] && find "$SYSTEM_THEMES" -mindepth 2 -maxdepth 2 -name colors.toml -printf '%h\n'
+  } | xargs -r -n1 basename | sort -u
+}
+
+theme_root_for() {
+  local name=$1
+  if [[ -f $USER_THEMES/$name/colors.toml ]]; then
+    printf '%s' "$USER_THEMES"
+  else
+    printf '%s' "$SYSTEM_THEMES"
+  fi
+}
+
+case ${1:-} in
+  ""|-h|--help)
+    usage
+    exit 0
+    ;;
+  --list)
+    list_themes
+    exit 0
+    ;;
+  --current)
+    cat "${XDG_CONFIG_HOME:-$HOME/.config}/slate/theme" 2>/dev/null || echo "none"
+    exit 0
+    ;;
+  -*)
+    echo "slate-theme: unknown option $1" >&2
+    usage >&2
+    exit 2
+    ;;
+esac
+
+name=$1
+root=$(theme_root_for "$name")
+if [[ ! -f $root/$name/colors.toml ]]; then
+  echo "slate-theme: unknown theme: $name" >&2
+  echo "Available:" >&2
+  list_themes >&2
+  exit 1
+fi
+
+python3 "$GENERATOR" --theme-dir "$root" --name "$name" --home "$HOME"
+
+if [[ -n ${DISPLAY:-} ]] && command -v xrdb >/dev/null 2>&1; then
+  xrdb -merge "$HOME/.config/slate/Xresources" 2>/dev/null || true
+fi
+
+if [[ -n ${DISPLAY:-} ]] && command -v feh >/dev/null 2>&1 && [[ -r $HOME/.config/slate/wallpaper ]]; then
+  feh --bg-fill "$(cat "$HOME/.config/slate/wallpaper")" 2>/dev/null || true
+fi
+
+if command -v awesome-client >/dev/null 2>&1 && [[ -n ${DISPLAY:-} ]]; then
+  awesome-client 'awesome.restart()' >/dev/null 2>&1 || true
+fi
+
+if command -v kitty >/dev/null 2>&1; then
+  # Running kitty instances reload their config when they receive SIGUSR1;
+  # the file is also read on the next start.
+  pkill -USR1 -x kitty 2>/dev/null || true
+fi
+
+echo "slate-theme: switched to $name"
+echo "  restart Awesome if it did not reload: Mod+Ctrl+r"

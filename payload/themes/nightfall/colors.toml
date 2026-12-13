@@ -1,0 +1,132 @@
+# Nightfall — the night companion to Daybreak, for Omarchy.
+# Same hue identities as Daybreak (jade primary, violet secondary, peach/rose
+# highlight), inverted onto a deep indigo-plum base drawn from the forest and
+# sky of the night wallpapers.
+#
+# Soft cream-pastel treatment: dark backgrounds make contrast cheap, so the
+# colours run pale and creamy rather than saturated. UI/body text clears 4.9:1;
+# syntax sits at 7.5-12.7:1 with at least ~6.3 OKLab units between neighbouring
+# code hues.
+
+mode = "dark"
+
+# ── Core surfaces ────────────────────────────────────────────────────────────
+background         = "#1c1a2a"
+dark_background    = "#16131f"
+darker_background  = "#110f1a"
+lighter_background = "#262233"
+
+# ── Text ─────────────────────────────────────────────────────────────────────
+foreground        = "#e6ded4"   # 12.8:1 — warm cream body ink
+dark_foreground   = "#9c94a2"   #  5.8:1 — punctuation, ghost text, faint UI
+light_foreground  = "#c9c1b8"   #  9.6:1 — secondary prose, labels
+bright_foreground = "#fffdf9"   # 16.8:1 — near-white emphasis/cursor
+
+# Inactive / disabled / de-emphasised text.
+muted    = "#8f8794"            #  4.9:1 — comments, placeholders, inactive
+disabled = "#6f677a"            #  3.0:1 — never used for essential text
+
+# ── Selection ────────────────────────────────────────────────────────────────
+selection            = "#4a3f61"
+selection_background = "#4a3f61"
+selection_foreground = "#e6ded4"
+
+# ── Accents ──────────────────────────────────────────────────────────────────
+# Primary: pale jade, the Daybreak green-indigo softened for night.
+accent          = "#96dccb"
+accent_bright   = "#c6f0e2"
+accent_soft     = "#24403c"
+
+# Secondary: soft periwinkle-violet.
+lilac           = "#c0b6ee"
+lilac_bright    = "#ded4f6"
+lilac_soft      = "#35274a"
+
+# ── ANSI palette (pale cream-pastels, hue-separated) ─────────────────────────
+red     = "#dd7f8c"   # deeper rose
+orange  = "#e6aa80"   # soft apricot
+yellow  = "#d2ae4e"   # richer sand
+green   = "#9ccc8e"   # sage
+cyan    = "#86c8d0"   # misty aqua
+blue    = "#94aae8"   # soft periwinkle
+magenta = "#d49ac8"   # orchid pink
+brown   = "#c9a88f"   # taupe
+
+# Bright slots are noticeably lighter (so bold reads as a different weight),
+# while staying creamy rather than neon.
+bright_red     = "#f2a4ae"
+bright_orange  = "#f8d0b0"
+bright_yellow  = "#e8ce6e"
+bright_green   = "#c6e8ba"
+bright_cyan    = "#bce6ea"
+bright_blue    = "#bcd0f8"
+bright_magenta = "#f0d0f4"
+bright_brown   = "#e4cbb8"
+
+# ── Semantic UI roles ────────────────────────────────────────────────────────
+success = "#9ccc8e"
+error   = "#dd7f8c"
+warning = "#e6aa80"
+info    = "#94aae8"
+link    = "#bce6ea"
+link_visited = "#c0b6ee"
+
+# Borders and chrome.
+border        = "#3a3348"
+border_strong = "#4d4560"
+focus         = "#96dccb"
+hover         = "#c9c1b8"
+selected      = "#c0b6ee"
+scrollbar       = "#3f384e"
+scrollbar_hover = "#5a5068"
+
+# Raised / sunken surfaces for apps that want an extra step.
+surface_raised = "#262233"
+surface_sunken = "#16131f"
+
+# ── Code / syntax roles (also consumed by editor templates) ──────────────────
+code_keyword     = "#f0d0f4"
+code_string      = "#9ccc8e"
+code_number      = "#e6aa80"
+code_comment     = "#8f8794"
+code_function    = "#94aae8"
+code_type        = "#d2ae4e"
+code_constant    = "#e8ce6e"
+code_variable    = "#e6ded4"
+code_operator    = "#bcd0f8"
+code_punctuation = "#9c94a2"
+
+# ── Diffs ────────────────────────────────────────────────────────────────────
+diff_added    = "#9ccc8e"
+diff_removed  = "#dd7f8c"
+diff_changed  = "#e6aa80"
+diff_added_bg   = "#1f342a"
+diff_removed_bg = "#382430"
+
+# ── Agent / chat modes ───────────────────────────────────────────────────────
+mode_build   = "#96dccb"   # pale jade
+mode_plan    = "#c0b6ee"   # periwinkle-violet
+mode_review  = "#94aae8"   # periwinkle
+mode_debug   = "#e6aa80"   # apricot
+mode_accept  = "#d2ae4e"   # sand
+
+# ── Notifications ────────────────────────────────────────────────────────────
+notification_info    = "#94aae8"
+notification_success = "#9ccc8e"
+notification_warning = "#e6aa80"
+notification_error   = "#dd7f8c"
+
+# ── Window borders ───────────────────────────────────────────────────────────
+hyprland_active_border   = "#c6f0e2 #ded4f6 #f8d0b0 45deg"
+hyprland_inactive_border = "#3a3348"
+
+# ── Wallpaper anchors (sampled from the four bundled night wallpapers) ───────
+wall_night   = "#16131f"
+wall_indigo  = "#252351"
+wall_plum    = "#342950"
+wall_forest  = "#1b3115"
+wall_gold    = "#c9a565"
+wall_rose    = "#693a4d"
+wall_aurora  = "#04a2a2"
+wall_teal    = "#018db1"
+wall_moon    = "#e8c46a"

@@ -1,0 +1,55 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# slate: start the Termux:X11 + proot + Awesome session.
+set -Eeuo pipefail
+
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/slate/config"
+OVERRIDE_GPU_MODE="${SLATE_GPU_MODE:-}"
+if [[ -r $CONFIG ]]; then
+  # shellcheck disable=SC1090
+  . "$CONFIG"
+fi
+
+SLATE_DISTRO="${SLATE_DISTRO:-slate-debian}"
+SLATE_USER="${SLATE_USER:-dev}"
+SLATE_DPI="${SLATE_DPI:-120}"
+SLATE_GPU_MODE="${OVERRIDE_GPU_MODE:-${SLATE_GPU_MODE:-auto}}"
+SLATE_DISPLAY="${SLATE_DISPLAY:-:0}"
+
+cleanup() {
+  pkill -f com.termux.x11.CmdEntryPoint 2>/dev/null || true
+  pkill -x termux-x11 2>/dev/null || true
+  pulseaudio --kill 2>/dev/null || true
+  termux-wake-unlock 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+termux-wake-lock 2>/dev/null || true
+
+pkill -f com.termux.x11.CmdEntryPoint 2>/dev/null || true
+pkill -x termux-x11 2>/dev/null || true
+pulseaudio --kill 2>/dev/null || true
+sleep 1
+
+pulseaudio --start --exit-idle-time=-1 >/dev/null 2>&1 || true
+pactl load-module module-native-protocol-tcp \
+  auth-ip-acl=127.0.0.1 auth-anonymous=1 >/dev/null 2>&1 || true
+
+termux-x11 "$SLATE_DISPLAY" -ac -dpi "$SLATE_DPI" >/dev/null 2>&1 &
+for _ in $(seq 1 60); do
+  [[ -S "$TMPDIR/.X11-unix/X0" ]] && break
+  sleep 0.5
+done
+if [[ ! -S "$TMPDIR/.X11-unix/X0" ]]; then
+  echo "slate: Termux:X11 did not create its socket" >&2
+  exit 1
+fi
+
+am start --user 0 -n com.termux.x11/com.termux.x11.MainActivity >/dev/null 2>&1 || true
+
+echo "slate: starting $SLATE_DISTRO as $SLATE_USER (GPU=$SLATE_GPU_MODE)"
+proot-distro login "$SLATE_DISTRO" --user "$SLATE_USER" --shared-tmp -- \
+  env GPU_MODE="$SLATE_GPU_MODE" \
+  "/home/$SLATE_USER/.local/bin/start-awesome"
+rc=$?
+echo "slate: session ended (exit $rc)"
+exit "$rc"

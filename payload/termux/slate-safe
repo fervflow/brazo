@@ -1,0 +1,4 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# slate-safe: force CPU rendering for one session.
+set -Eeuo pipefail
+SLATE_GPU_MODE=llvmpipe exec "$HOME/.shortcuts/Slate"

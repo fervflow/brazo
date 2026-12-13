@@ -1,0 +1,68 @@
+#!/bin/bash
+# slate guest doctor: read-only checks.
+set -u
+
+fail=0
+say() { printf '%-18s %s\n' "$1" "$2"; }
+check_cmd() {
+  local cmd=$1
+  if command -v "$cmd" >/dev/null 2>&1; then
+    say "ok" "$cmd -> $(command -v "$cmd")"
+  else
+    say "MISSING" "$cmd"
+    fail=$((fail + 1))
+  fi
+}
+
+say "distro" "$(. /etc/os-release 2>/dev/null && echo "$PRETTY_NAME" || echo unknown)"
+say "user" "$(id -un)"
+say "home" "$HOME"
+say "kernel" "$(uname -r)"
+say "page size" "$(getconf PAGESIZE 2>/dev/null || echo unknown)"
+
+for cmd in awesome picom rofi kitty zsh git curl glxinfo setxkbmap xrdb dbus-run-session; do
+  check_cmd "$cmd"
+done
+
+if command -v code >/dev/null 2>&1; then
+  say "ok" "code -> $(command -v code)"
+else
+  say "optional" "code (not installed)"
+fi
+
+if command -v mise >/dev/null 2>&1; then
+  say "ok" "mise -> $(command -v mise)"
+else
+  say "optional" "mise (not installed)"
+fi
+
+if [[ -n ${DISPLAY:-} ]]; then
+  if command -v glxinfo >/dev/null 2>&1; then
+    say "renderer" "$(glxinfo -B 2>/dev/null | awk -F': ' '/OpenGL renderer string/ { print $2; exit }')"
+  fi
+else
+  say "display" "DISPLAY is not set (normal outside a session)"
+fi
+
+if [[ -r $HOME/.config/awesome/rc.lua ]]; then
+  if awesome -c "$HOME/.config/awesome/rc.lua" -k >/dev/null 2>&1; then
+    say "awesome" "config ok"
+  else
+    say "awesome" "config FAILED"
+    fail=$((fail + 1))
+  fi
+fi
+
+if [[ -r $HOME/.config/slate/theme ]]; then
+  say "theme" "$(cat "$HOME/.config/slate/theme")"
+fi
+
+if [[ -d $HOME/dotfiles ]]; then
+  say "dotfiles" "$HOME/dotfiles"
+fi
+
+if (( fail > 0 )); then
+  say "result" "$fail blocking problem(s)"
+  exit 1
+fi
+say "result" "ok"

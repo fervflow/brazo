@@ -1,0 +1,253 @@
+# slate
+
+**A lean Linux development desktop for unrooted Android tablets.**
+
+`slate` installs and configures Termux + Termux:X11 + proot + AwesomeWM, with a
+Debian 13 or Arch Linux ARM guest, an automatic llvmpipe/KGSL GPU policy, your
+dotfiles, and an optional Omarchy-inspired theme pack.
+
+It is the automated implementation of
+[the guide](../linux-on-android-common.md). It is designed for a Redmi Pad 2 Pro
+(Snapdragon 7s Gen 4, Adreno 810, 8 GB, Android 16), but the code is not
+device-specific.
+
+> Status: **developed without a device round.** The installer plan, shell syntax,
+> theme generator, Awesome patcher and non-device tests are exercised locally.
+> The first real install should be treated as a test run. Use `--dry-run`, keep a
+> `proot-distro backup`, and expect to adjust a package name or two.
+
+---
+
+## Quick start
+
+On the tablet, in Termux (GitHub build):
+
+```bash
+pkg install -y git
+git clone <your-slate-remote> ~/slate
+cd ~/slate
+
+./install.sh --dry-run
+./install.sh --distro debian --profile dev
+```
+
+After it finishes:
+
+1. Add the **Termux:Widget** to the home screen.
+2. Tap **Slate**.
+3. Use **Slate-SAFE** if KGSL is unstable.
+4. Tap **Slate-Stop** to stop the session.
+
+The installer is safe to re-run. It reuses an existing container unless you pass
+`--recreate`, backs up replaced files, and writes a state directory at
+`~/.local/state/slate/`.
+
+---
+
+## What it installs
+
+| Layer | Default |
+|---|---|
+| Termux packages | `x11-repo`, `termux-x11-nightly`, `proot-distro`, `pulseaudio`, git/curl tools |
+| Android | phantom-process global setting and `WRITE_SECURE_SETTINGS` via adb (when available) |
+| Guest | Debian 13 `debian:trixie`, or Arch Linux ARM from the official tarball |
+| User | `dev`, passwordless sudo for guest admin |
+| X11 | AwesomeWM, picom, rofi, Kitty, fonts, Nerd Font |
+| GPU | `auto` → KGSL if a preflight passes, else llvmpipe; one retry in software |
+| Shell | Your `fervflow/dotfiles` layered installer, with mise for Node/Python/pnpm |
+| Dev | VS Code, Playwright Chromium, opencode (profile `dev`/`full`) |
+| Theme | Catppuccin by default; switch with `slate-theme` |
+| Launcher | Termux:Widget scripts `Slate`, `Slate-SAFE`, `Slate-Stop` |
+
+Profiles:
+
+- `lean` — X11 + Awesome + terminal + shell + git. No VS Code/toolchains.
+- `dev` — lean + VS Code + mise + Playwright + opencode.
+- `full` — dev + browser and a few desktop extras.
+
+---
+
+## Options
+
+```text
+--distro debian|arch      Guest distribution (default: debian)
+--name NAME               Container name (default: slate-debian / slate-arch)
+--user NAME               Linux user (default: dev)
+--profile lean|dev|full   Package/tool profile (default: dev)
+--gpu auto|kgsl|llvmpipe  Initial GPU policy (default: auto)
+--resolution WxH          X root (default: 1920x1200)
+--dpi N                   X11 DPI (default: 120)
+--dotfiles PATH|URL|auto  Dotfiles source (default: auto)
+--dotfiles-branch NAME    Branch for a remote clone
+--no-dotfiles             Skip dotfiles
+--no-dev                  Skip developer toolchains
+--skip-storage            Skip termux-setup-storage
+--skip-termux             Assume Termux packages are installed
+--skip-android            Do not use adb
+--adb-serial SERIAL       Pick one adb device
+--recreate                Back up and replace an existing slate container
+-n, --dry-run             Print actions, change nothing
+-y, --yes                 Answer yes to prompts
+    --force               Back up and replace conflicting files
+    --verbose             Print commands
+    --no-color            Disable colors
+```
+
+Examples:
+
+```bash
+./install.sh --dry-run
+./install.sh --distro debian --profile dev
+./install.sh --distro arch --profile lean --gpu llvmpipe
+./install.sh --dotfiles /home/fer/Projects/dotfiles
+./install.sh --recreate --yes
+```
+
+---
+
+## How it works
+
+```
+install.sh
+  lib/args.sh        parse options, validate
+  lib/detect.sh      Termux/Android/arch/page size/KGSL/proot-distro/dotfiles
+  lib/phases.sh      preflight -> Termux -> adb -> distro -> guest
+                     -> dev -> dotfiles -> launcher -> verify
+  payload/termux/    Slate, Slate-SAFE, Slate-Stop
+  payload/guest/     setup, start-awesome, slate-theme, doctor, dev
+  payload/themes/    Catppuccin, Latte, Everforest, Tokyo Night, Daybreak, Nightfall
+```
+
+The guest setup is split so a failure is easy to locate:
+
+- `setup-debian.sh` / `setup-arch.sh` — packages, user, locale.
+- `setup-common.sh` — Awesome, kitty, rofi, picom, themes, Xresources.
+- `dev.sh` — mise/Node/Python/pnpm, Playwright, opencode (run as the user).
+- `start-awesome` — GPU selection and the actual session.
+
+---
+
+## GPU policy
+
+`start-awesome` defaults to `GPU_MODE=auto`:
+
+1. check `/dev/kgsl-3d0`;
+2. run `glxinfo -B` with `MESA_LOADER_DRIVER_OVERRIDE=kgsl`;
+3. use KGSL only if the renderer mentions Freedreno/Adreno/FD810;
+4. otherwise use llvmpipe with `MESA_LOADER_DRIVER_OVERRIDE=swrast`;
+5. if Awesome exits non-zero within 15 s in KGSL, retry once in software.
+
+The chosen mode is written to `$XDG_RUNTIME_DIR/gpu-mode` and logged to
+`~/slate-session.log`. `Slate-SAFE` forces llvmpipe.
+
+If your Adreno 810 is clean for a day, set `SLATE_GPU_MODE=kgsl` in
+`~/.config/slate/config` (Termux side) or `~/.config/slate/session.env` (guest side).
+
+---
+
+## Themes
+
+```bash
+slate-theme --list
+slate-theme catppuccin
+slate-theme everforest
+slate-theme tokyo-night
+slate-theme daybreak
+slate-theme nightfall
+slate-theme --current
+```
+
+Themes write:
+
+- `~/.config/awesome/slate-theme.lua`
+- `~/.config/kitty/slate-theme.conf`
+- `~/.config/rofi/slate.rasi`
+- `~/.config/slate/Xresources`
+- `~/.config/slate/wallpaper` (when the theme has backgrounds)
+
+Kitty reloads on `SIGUSR1`; Awesome reloads with `Mod+Ctrl+r` if the live reload
+does not fire. To add a theme, put it under `~/.config/slate/themes/<name>/` with
+a `colors.toml`.
+
+---
+
+## Dotfiles
+
+The installer can clone `fervflow/dotfiles` or copy a local checkout. It runs:
+
+```bash
+DOTFILES_SKIP_DEPS=1 DOTFILES_NO_SUDO=1 \
+  ./bin/dotfiles --yes apply zsh bash-bridge prompt-omp mise terminal-kitty git
+```
+
+The base packages are installed first, so the dotfiles installer should not need
+`sudo` inside proot. The `keyd` module is not applied; it cannot work under
+proot/Android.
+
+If you change the dotfiles repo, re-run:
+
+```bash
+./install.sh --skip-termux --skip-android --no-dev --yes
+```
+
+or, inside the guest:
+
+```bash
+cd ~/dotfiles
+./bin/dotfiles apply zsh bash-bridge prompt-omp mise terminal-kitty git
+```
+
+---
+
+## Testing without a tablet
+
+```bash
+./tests/run.sh
+```
+
+The tests cover:
+
+- argument parsing and help/version;
+- Python theme generation for standard Omarchy themes and the named-ANSI
+  Daybreak/Nightfall palettes;
+- Awesome rc.lua patching idempotence;
+- shell syntax (`bash -n`);
+- Python syntax (`py_compile`);
+- a dry-run plan on a non-Termux host (`SLATE_TEST_MODE=1`).
+
+They use temporary directories and do not touch a real HOME.
+
+---
+
+## Safety
+
+- `proot` is not a security sandbox. The Termux app sandbox is the boundary.
+- `--no-sandbox` for VS Code/Chromium is required under proot; understand the
+  trade-off before storing secrets in the guest.
+- `WRITE_SECURE_SETTINGS` is granted only to Termux:X11 for key interception.
+- The installer backs up replaced files under `~/.local/state/slate/backups/`.
+- `--recreate` backs up the container before removing it.
+- Back up before big changes:
+  ```bash
+  proot-distro backup --output ~/storage/downloads/slate-$(date +%F).tar.gz slate-debian
+  ```
+
+---
+
+## Known limits
+
+- No device round yet; package names and paths may need small fixes.
+- No systemd inside the guest; do not install services that require it.
+- AUR source builds may fail at `fakeroot`; use `-bin` packages or the Debian
+  profile.
+- Playwright uses Chromium; branded Chrome is not available on Linux arm64.
+- Omarchy itself is not installed; only its palettes are used.
+- The installer does not replace your `~/.config/awesome/rc.lua`; it patches it
+  and keeps a backup. If you have a heavily customized config, review the diff.
+
+---
+
+## License
+
+MIT for the installer and scripts. Vendored theme palettes keep their own
+licenses: Omarchy themes are MIT; Daybreak/Nightfall are personal themes by fer.

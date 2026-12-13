@@ -1,0 +1,11 @@
+#!/bin/bash
+# VS Code wrapper for proot: Electron's sandbox cannot work here.
+FLAGS=(--no-sandbox --disable-dev-shm-usage --password-store=basic)
+
+if [[ ${CODE_GPU:-0} == 1 ]]; then
+  FLAGS+=(--ignore-gpu-blocklist --enable-gpu-rasterization --use-gl=angle --use-angle=gl)
+else
+  FLAGS+=(--disable-gpu)
+fi
+
+exec "@CODE_BIN@" "${FLAGS[@]}" "$@"
