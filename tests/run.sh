@@ -70,6 +70,11 @@ python3 "$ROOT/payload/guest/theme-to-awesome.py" \
 check "daybreak named-ANSI palette maps" grep -q 'color1' "$theme_home/.config/awesome/slate-theme.lua"
 check "daybreak background" grep -q 'background = "#faf1e7"' "$theme_home/.config/awesome/slate-theme.lua"
 
+python3 "$ROOT/payload/guest/theme-to-awesome.py" \
+  --theme-dir "$ROOT/payload/themes" --name nightfall --home "$theme_home" >/dev/null
+check "nightfall background" grep -q 'background = "#1c1a2a"' "$theme_home/.config/awesome/slate-theme.lua"
+check "nightfall named-ANSI palette maps" grep -q 'color15 = "#fffdf9"' "$theme_home/.config/awesome/slate-theme.lua"
+
 # --- Awesome patcher -------------------------------------------------------
 
 rc="$TMP/rc.lua"

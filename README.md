@@ -20,6 +20,14 @@ device-specific.
 
 ## Quick start
 
+Create your own remote once (optional):
+
+```bash
+cd slate
+git remote add origin git@github.com:<you>/slate.git
+git push -u origin main
+```
+
 On the tablet, in Termux (GitHub build):
 
 ```bash
@@ -184,7 +192,10 @@ The base packages are installed first, so the dotfiles installer should not need
 `sudo` inside proot. The `keyd` module is not applied; it cannot work under
 proot/Android.
 
-If you change the dotfiles repo, re-run:
+The default remote is `https://github.com/fervflow/dotfiles.git` on
+`refactor/layered-installer`. If that branch is not pushed yet, push it or pass
+`--dotfiles /path/to/dotfiles` (the installer copies a local checkout into the
+guest). If you change the dotfiles repo, re-run:
 
 ```bash
 ./install.sh --skip-termux --skip-android --no-dev --yes

@@ -142,7 +142,7 @@ EOF
   fi
 
   local devices
-  devices=$(adb devices 2>/dev/null | awk 'NR > 1 && $2 == "device" { print $1 }')
+  devices=$(adb devices 2>/dev/null | awk 'NR > 1 && $2 == "device" { print $1 }' || true)
   if [[ -z $devices ]]; then
     warn "no authorized adb device; pair wireless debugging or connect USB, then re-run --skip-android=0"
     return 0
@@ -186,7 +186,7 @@ phase_distro() {
     cache=$(cache_dir)
     tarball="$cache/ArchLinuxARM-aarch64-latest.tar.gz"
     run mkdir -p "$cache"
-    if [[ ! -f $tarball ]]; then
+    if [[ ! -f $tarball || ! -f $tarball.md5 ]]; then
       run curl -fL "http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz" -o "$tarball"
       run curl -fL "http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz.md5" -o "$tarball.md5"
     fi
@@ -276,15 +276,29 @@ phase_dotfiles() {
     else
       printf '%s[plan]%s tar -C %q --exclude=.git -czf %q .\n' "$C_DIM" "$C_RESET" "$DOTFILES_RESOLVED" "$tar"
     fi
-    run proot-distro copy "$tar" "$NAME:/tmp/slate-dotfiles.tar.gz"
-    run_guest_shell "$USER_NAME" "rm -rf ~/dotfiles && mkdir -p ~/dotfiles && tar -xzf /tmp/slate-dotfiles.tar.gz -C ~/dotfiles"
+    run proot-distro copy "$tar" "$NAME:/tmp/slate-dotfiles.tar.gz" || {
+      warn "could not copy the dotfiles payload; skipping"
+      return 0
+    }
+    run_guest_shell "$USER_NAME" "rm -rf ~/dotfiles && mkdir -p ~/dotfiles && tar -xzf /tmp/slate-dotfiles.tar.gz -C ~/dotfiles" || {
+      warn "could not extract dotfiles; skipping"
+      return 0
+    }
   else
     run_guest_shell "$USER_NAME" \
-      "rm -rf ~/dotfiles && git clone --depth 1 --branch $(printf '%q' "$DOTFILES_BRANCH") $(printf '%q' "$DOTFILES_RESOLVED") ~/dotfiles"
+      "rm -rf ~/dotfiles && git clone --depth 1 --branch $(printf '%q' "$DOTFILES_BRANCH") $(printf '%q' "$DOTFILES_RESOLVED") ~/dotfiles" || {
+      warn "could not clone dotfiles; skipping"
+      return 0
+    }
+  fi
+
+  local modules="zsh bash-bridge prompt-omp terminal-kitty git"
+  if (( WITH_DEV )); then
+    modules="zsh bash-bridge prompt-omp mise terminal-kitty git"
   fi
 
   run_guest_shell "$USER_NAME" \
-    "cd ~/dotfiles && DOTFILES_SKIP_DEPS=1 DOTFILES_NO_SUDO=1 ./bin/dotfiles --yes apply zsh bash-bridge prompt-omp mise terminal-kitty git" \
+    "cd ~/dotfiles && DOTFILES_SKIP_DEPS=1 DOTFILES_NO_SUDO=1 ./bin/dotfiles --yes apply $modules" \
     || warn "dotfiles apply reported a problem; run it manually in the guest"
 
   ok "dotfiles phase finished"
@@ -329,7 +343,7 @@ EOF
     )
     local pref
     for pref in "${prefs[@]}"; do
-      run termux-x11-preference "$pref"
+      run termux-x11-preference "$pref" || warn "Termux:X11 preference not applied: $pref"
     done
   else
     warn "termux-x11-preference is missing; install termux-x11-nightly"

@@ -130,11 +130,11 @@ python3 "$SLATE_LIB/theme-to-awesome.py" \
   --name catppuccin \
   --home "$SLATE_HOME"
 
-chown -R "$SLATE_USER:$SLATE_USER" \
-  "$SLATE_HOME/.local" "$SLATE_HOME/.config" "$SLATE_HOME/.Xresources" "$SLATE_HOME/.bashrc" "$SLATE_HOME/Pictures"
-
 if HOME="$SLATE_HOME" awesome -c "$SLATE_CONFIG/awesome/rc.lua" -k; then
   echo "slate: Awesome config validates"
 else
   echo "slate: Awesome config did not validate; inspect $SLATE_CONFIG/awesome/rc.lua" >&2
 fi
+
+chown -R "$SLATE_USER:$SLATE_USER" \
+  "$SLATE_HOME/.local" "$SLATE_HOME/.config" "$SLATE_HOME/.Xresources" "$SLATE_HOME/.bashrc" "$SLATE_HOME/Pictures"
