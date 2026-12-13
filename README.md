@@ -149,7 +149,9 @@ The chosen mode is written to `$XDG_RUNTIME_DIR/gpu-mode` and logged to
 `~/slate-session.log`. `Slate-SAFE` forces llvmpipe.
 
 If your Adreno 810 is clean for a day, set `SLATE_GPU_MODE=kgsl` in
-`~/.config/slate/config` (Termux side) or `~/.config/slate/session.env` (guest side).
+`~/.config/slate/config` (Termux side). For a manual guest launch, setting
+`SLATE_GPU_MODE` in `~/.config/slate/session.env` is used when the host does not
+pass `GPU_MODE`; the Termux launcher always passes it.
 
 ---
 

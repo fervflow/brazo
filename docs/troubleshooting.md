@@ -140,6 +140,17 @@ point at the wrapper.
 export UV_LINK_MODE=copy
 ```
 
+### `sudo` says `effective uid is not 0`
+
+Use a root login for admin operations:
+
+```bash
+proot-distro login slate-debian --user root
+```
+
+The installer itself runs package installation through a root login. The
+dotfiles installer uses `DOTFILES_NO_SUDO=1` so it never calls sudo.
+
 ### `makepkg` / fakeroot fails
 
 Real fakeroot needs SysV IPC. Use `-bin` packages or a fake-root broker. Debian

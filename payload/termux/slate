@@ -35,12 +35,13 @@ pactl load-module module-native-protocol-tcp \
   auth-ip-acl=127.0.0.1 auth-anonymous=1 >/dev/null 2>&1 || true
 
 termux-x11 "$SLATE_DISPLAY" -ac -dpi "$SLATE_DPI" >/dev/null 2>&1 &
+DISPLAY_NUM=${SLATE_DISPLAY#:}
 for _ in $(seq 1 60); do
-  [[ -S "$TMPDIR/.X11-unix/X0" ]] && break
+  [[ -S "$TMPDIR/.X11-unix/X$DISPLAY_NUM" ]] && break
   sleep 0.5
 done
-if [[ ! -S "$TMPDIR/.X11-unix/X0" ]]; then
-  echo "slate: Termux:X11 did not create its socket" >&2
+if [[ ! -S "$TMPDIR/.X11-unix/X$DISPLAY_NUM" ]]; then
+  echo "slate: Termux:X11 did not create its socket at :$DISPLAY_NUM" >&2
   exit 1
 fi
 
@@ -48,7 +49,7 @@ am start --user 0 -n com.termux.x11/com.termux.x11.MainActivity >/dev/null 2>&1 
 
 echo "slate: starting $SLATE_DISTRO as $SLATE_USER (GPU=$SLATE_GPU_MODE)"
 proot-distro login "$SLATE_DISTRO" --user "$SLATE_USER" --shared-tmp -- \
-  env GPU_MODE="$SLATE_GPU_MODE" \
+  env GPU_MODE="$SLATE_GPU_MODE" DISPLAY="$SLATE_DISPLAY" \
   "/home/$SLATE_USER/.local/bin/start-awesome"
 rc=$?
 echo "slate: session ended (exit $rc)"

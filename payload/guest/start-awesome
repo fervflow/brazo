@@ -15,7 +15,7 @@ fi
 GPU_MODE="${GPU_MODE:-${SLATE_GPU_MODE:-auto}}"
 FALLBACK="${SLATE_GPU_FALLBACK:-1}"
 
-export DISPLAY=:0
+export DISPLAY="${SLATE_DISPLAY:-${DISPLAY:-:0}}"
 export XDG_SESSION_TYPE=x11
 export XDG_CURRENT_DESKTOP=awesome
 export XDG_RUNTIME_DIR="/tmp/runtime-$(id -u)"
