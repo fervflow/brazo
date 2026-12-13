@@ -112,19 +112,20 @@ check "awesome key block appears once" test "$(grep -c 'slate keybindings' "$rc"
 (
   cd "$ROOT"
   SLATE_TEST_MODE=1 ./install.sh \
-    --dry-run --distro debian --name debian --profile lean \
+    --dry-run --distro debian --name debian --user dev \
     --skip-termux --skip-android --no-dotfiles --no-dev
 ) >"$TMP/dryrun.log" 2>&1
 check "dry-run exits successfully" test $? -eq 0
 check "dry-run prints a plan" grep -q '\[plan\]' "$TMP/dryrun.log"
+check "dev is the default profile" grep -q '^profile:      dev$' "$TMP/dryrun.log"
 check "dry-run does not write a real config" test ! -e "$HOME/.config/slate/config"
 
 if ( cd "$ROOT" && ./install.sh --dry-run --distro debian --name debian \
-      --skip-termux --skip-android --no-dotfiles >/dev/null 2>&1 ); then
-  printf 'FAIL profile is required\n' >&2
+      --profile lean --skip-termux --skip-android --no-dotfiles >/dev/null 2>&1 ); then
+  printf 'FAIL user is required\n' >&2
   fail=$((fail + 1))
 else
-  printf 'ok   profile is required\n'
+  printf 'ok   user is required\n'
   pass=$((pass + 1))
 fi
 

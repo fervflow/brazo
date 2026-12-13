@@ -5,8 +5,9 @@
 
 DISTRO=${DISTRO:-debian}
 NAME=${NAME:-}
-USER_NAME=${USER_NAME:-dev}
-PROFILE=${PROFILE:-}
+USER_NAME=${USER_NAME:-}
+PROFILE=${PROFILE:-dev}
+PROFILE_EXPLICIT=${PROFILE_EXPLICIT:-0}
 NO_DEV=${NO_DEV:-0}
 GPU_MODE=${GPU_MODE:-auto}
 RESOLUTION=${RESOLUTION:-1920x1200}
@@ -27,8 +28,8 @@ Install a lean Linux development desktop in Termux + proot + Termux:X11.
 Options:
   --distro debian|arch      Guest distribution (default: debian)
   --name NAME               Container name (default: slate-debian / slate-arch)
-  --user NAME               Linux user inside the guest (default: dev)
-  --profile lean|dev|full   Required: package/tool profile
+  --user NAME               Linux user inside the guest (required)
+  --profile lean|dev|full   Package/tool profile (default: dev)
   --gpu auto|kgsl|llvmpipe  Initial GPU policy (default: auto)
   --resolution WxH          Termux:X11 X root (default: 1920x1200)
   --dpi N                   X11 DPI (default: 120)
@@ -52,13 +53,13 @@ Options:
 Profiles:
   lean  X11 + Awesome + terminal + shell + git. No editor/toolchains.
   dev   lean + VS Code + mise (Node/Python/pnpm) + Playwright Chromium + opencode.
-  full  dev + the extra desktop packages (browser, file manager, media tools).
+  full  dev + Firefox, mpv (video), zathura (PDF) and imv (images).
 
 Examples:
-  ./install.sh --dry-run --profile dev
-  ./install.sh --distro debian --profile dev
-  ./install.sh --distro arch --profile lean --gpu llvmpipe
-  ./install.sh --profile dev --dotfiles /home/fer/Projects/dotfiles
+  ./install.sh --dry-run --profile dev --user yourname
+  ./install.sh --distro debian --profile dev --user yourname
+  ./install.sh --distro arch --profile lean --gpu llvmpipe --user yourname
+  ./install.sh --profile dev --user yourname --dotfiles /home/fer/Projects/dotfiles
 EOF
 }
 
@@ -68,7 +69,7 @@ parse_args() {
       --distro) shift; DISTRO=${1:-}; [[ -n $DISTRO ]] || die "--distro needs a value" ;;
       --name) shift; NAME=${1:-}; [[ -n $NAME ]] || die "--name needs a value" ;;
       --user) shift; USER_NAME=${1:-}; [[ -n $USER_NAME ]] || die "--user needs a value" ;;
-      --profile) shift; PROFILE=${1:-}; [[ -n $PROFILE ]] || die "--profile needs a value" ;;
+      --profile) shift; PROFILE=${1:-}; PROFILE_EXPLICIT=1; [[ -n $PROFILE ]] || die "--profile needs a value" ;;
       --gpu) shift; GPU_MODE=${1:-}; [[ -n $GPU_MODE ]] || die "--gpu needs a value" ;;
       --resolution) shift; RESOLUTION=${1:-}; [[ -n $RESOLUTION ]] || die "--resolution needs a value" ;;
       --dpi) shift; DPI=${1:-}; [[ -n $DPI ]] || die "--dpi needs a value" ;;
@@ -94,17 +95,20 @@ parse_args() {
   done
 
   case $DISTRO in debian|arch) ;; *) die "unsupported distro: $DISTRO (use debian or arch)" ;; esac
-  [[ -n $PROFILE ]] || die "choose a profile: --profile lean|dev|full (there is no default)"
+  [[ -n $USER_NAME ]] || die "choose a Linux user: --user NAME (there is no default)"
+  [[ $USER_NAME =~ ^[a-z_][a-z0-9_-]*$ ]] || die "invalid Linux user name: $USER_NAME"
   case $PROFILE in lean|dev|full) ;; *) die "unsupported profile: $PROFILE (use lean, dev or full)" ;; esac
   case $GPU_MODE in auto|kgsl|llvmpipe|virgl) ;; *) die "unsupported GPU mode: $GPU_MODE" ;; esac
   [[ $RESOLUTION =~ ^[0-9]{3,5}x[0-9]{3,5}$ ]] || die "resolution must look like 1920x1200"
   [[ $DPI =~ ^[0-9]{2,3}$ ]] || die "DPI must be a number"
-  [[ $USER_NAME =~ ^[a-z_][a-z0-9_-]*$ ]] || die "invalid Linux user name: $USER_NAME"
-
   if [[ -z $NAME ]]; then
     NAME="slate-$DISTRO"
   fi
   [[ $NAME =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "invalid container name: $NAME"
+
+  if (( ! PROFILE_EXPLICIT )); then
+    info "profile: dev (default; use --profile lean|full to change)"
+  fi
 
   if (( NO_DEV )); then
     WITH_DEV=0

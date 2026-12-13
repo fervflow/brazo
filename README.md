@@ -35,8 +35,8 @@ pkg install -y git
 git clone <your-slate-remote> ~/slate
 cd ~/slate
 
-./install.sh --dry-run --profile dev
-./install.sh --distro debian --profile dev
+./install.sh --dry-run --user yourname
+./install.sh --distro debian --user yourname
 ```
 
 After it finishes:
@@ -70,8 +70,11 @@ The installer is safe to re-run. It reuses an existing container unless you pass
 Profiles:
 
 - `lean` — X11 + Awesome + terminal + shell + git. No VS Code/toolchains.
-- `dev` — lean + VS Code + mise + Playwright + opencode.
-- `full` — dev + browser and a few desktop extras.
+  Base desktop apps (PCManFM, pavucontrol, rofi, picom, Kitty, Alacritty,
+  xfce4-terminal) are included.
+- `dev` — lean + VS Code + mise + Playwright Chromium + opencode.
+- `full` — dev + Firefox (Debian `firefox-esr`), mpv, zathura (PDF) and imv
+  (images). The base desktop apps are already in `lean`/`dev`.
 
 ---
 
@@ -80,8 +83,8 @@ Profiles:
 ```text
 --distro debian|arch      Guest distribution (default: debian)
 --name NAME               Container name (default: slate-debian / slate-arch)
---user NAME               Linux user (default: dev)
---profile lean|dev|full   Required: package/tool profile (no default)
+--user NAME               Linux user inside the guest (required)
+--profile lean|dev|full   Package/tool profile (default: dev)
 --gpu auto|kgsl|llvmpipe  Initial GPU policy (default: auto)
 --resolution WxH          X root (default: 1920x1200)
 --dpi N                   X11 DPI (default: 120)
@@ -104,11 +107,11 @@ Profiles:
 Examples:
 
 ```bash
-./install.sh --dry-run --profile dev
-./install.sh --distro debian --profile dev
-./install.sh --distro arch --profile lean --gpu llvmpipe
-./install.sh --profile dev --dotfiles /home/fer/Projects/dotfiles
-./install.sh --profile dev --recreate --yes
+./install.sh --dry-run --user yourname
+./install.sh --distro debian --user yourname
+./install.sh --distro arch --profile lean --gpu llvmpipe --user yourname
+./install.sh --user yourname --dotfiles /home/fer/Projects/dotfiles
+./install.sh --user yourname --recreate --yes
 ```
 
 ---
@@ -200,7 +203,7 @@ The default remote is `https://github.com/fervflow/dotfiles.git` on
 guest). If you change the dotfiles repo, re-run:
 
 ```bash
-./install.sh --profile lean --skip-termux --skip-android --no-dev --yes
+./install.sh --profile lean --user yourname --skip-termux --skip-android --no-dev --yes
 ```
 
 or, inside the guest:

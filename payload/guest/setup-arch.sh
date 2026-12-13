@@ -39,7 +39,9 @@ if [[ $SLATE_PROFILE != lean && ${SLATE_WITH_DEV:-1} != 0 ]]; then
 fi
 
 if [[ $SLATE_PROFILE == full ]]; then
-  pacman -S --needed --noconfirm firefox 2>/dev/null || true
+  for pkg in firefox mpv zathura imv; do
+    pacman -S --needed --noconfirm "$pkg" 2>/dev/null || echo "slate: optional full-profile package skipped: $pkg" >&2
+  done
 fi
 
 if [[ $SLATE_PROFILE != lean && ${SLATE_WITH_DEV:-1} != 0 ]]; then

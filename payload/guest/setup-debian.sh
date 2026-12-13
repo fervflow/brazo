@@ -44,7 +44,9 @@ if [[ $SLATE_PROFILE != lean && ${SLATE_WITH_DEV:-1} != 0 ]]; then
 fi
 
 if [[ $SLATE_PROFILE == full ]]; then
-  apt-get install -y --no-install-recommends firefox-esr 2>/dev/null || true
+  for pkg in firefox-esr mpv zathura imv; do
+    apt-get install -y --no-install-recommends "$pkg" 2>/dev/null || echo "slate: optional full-profile package skipped: $pkg" >&2
+  done
 fi
 
 if [[ $SLATE_PROFILE != lean && ${SLATE_WITH_DEV:-1} != 0 ]]; then

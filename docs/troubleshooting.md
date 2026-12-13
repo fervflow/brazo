@@ -8,7 +8,7 @@ Run it in the Termux app, not on a laptop shell. For a read-only plan on a
 laptop, use:
 
 ```bash
-SLATE_TEST_MODE=1 ./install.sh --dry-run --profile lean --distro debian --name debian \
+SLATE_TEST_MODE=1 ./install.sh --dry-run --profile lean --user dev --distro debian --name debian \
   --profile lean --skip-termux --skip-android --no-dotfiles --no-dev
 ```
 
@@ -16,6 +16,12 @@ SLATE_TEST_MODE=1 ./install.sh --dry-run --profile lean --distro debian --name d
 
 Install `termux-x11-sharedUid-release.apk` from the nightly release, then open it
 once. The companion package is `termux-x11-nightly`.
+
+### `choose a Linux user: --user NAME`
+
+There is no default guest user. Add `--user yourname` (lowercase, no spaces).
+The profile still defaults to `dev`; use `--profile lean` or `--profile full` to
+change it.
 
 ### `proot-distro is missing`
 
@@ -167,7 +173,7 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ```bash
 proot-distro backup --output ~/storage/downloads/slate-$(date +%F).tar.gz slate-debian
-./install.sh --profile dev --recreate --yes
+./install.sh --user yourname --recreate --yes
 ```
 
 `--recreate` backs up the container before removing it. The backup is under

@@ -2,7 +2,7 @@
 # slate guest setup, run as root inside the proot container.
 set -Eeuo pipefail
 
-: "${SLATE_USER:=dev}"
+: "${SLATE_USER:?SLATE_USER is required}"
 : "${SLATE_DISTRO:?SLATE_DISTRO is required}"
 : "${SLATE_PROFILE:=dev}"
 : "${SLATE_RESOLUTION:=1920x1200}"
