@@ -2,6 +2,10 @@
 # Arch Linux ARM guest package setup. Sourced by setup.sh as root.
 
 # proot cannot report real mount points, so disk-space checks fail.
+
+if command -v getent >/dev/null 2>&1 && ! timeout 5 getent hosts archlinux.org >/dev/null 2>&1; then
+  printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > /etc/resolv.conf
+fi
 sed -i 's/^CheckSpace/#CheckSpace/' /etc/pacman.conf
 
 # Newer pacman sandboxes downloads in a way proot cannot provide.

@@ -3,6 +3,10 @@
 
 export DEBIAN_FRONTEND=noninteractive
 
+if command -v getent >/dev/null 2>&1 && ! timeout 5 getent hosts deb.debian.org >/dev/null 2>&1; then
+  printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > /etc/resolv.conf
+fi
+
 echo 'force-unsafe-io' > /etc/dpkg/dpkg.cfg.d/90-proot-unsafe-io
 
 # There is no systemd in the guest; refuse service starts instead of letting

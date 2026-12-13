@@ -20,8 +20,6 @@ KEY_BLOCK = """-- >>> slate keybindings >>>
 globalkeys = gears.table.join(globalkeys,
     awful.key({ modkey }, "d", function() awful.spawn("rofi -show drun -show-icons") end,
               { description = "app launcher (rofi)", group = "launcher" }),
-    awful.key({ modkey }, "Return", function() awful.spawn("kitty") end,
-              { description = "terminal", group = "launcher" }),
     awful.key({ modkey }, "e", function() awful.spawn("code") end,
               { description = "VS Code", group = "launcher" })
 )

@@ -249,6 +249,8 @@ They use temporary directories and do not touch a real HOME.
 
 - No device round yet; package names and paths may need small fixes.
 - No systemd inside the guest; do not install services that require it.
+- 16 KB-page kernels are detected but not supported by every tool; check
+  `getconf PAGESIZE`. The llama.cpp expert pager, for example, needs 4 KB.
 - AUR source builds may fail at `fakeroot`; use `-bin` packages or the Debian
   profile.
 - Playwright uses Chromium; branded Chrome is not available on Linux arm64.
