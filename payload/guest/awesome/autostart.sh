@@ -5,7 +5,9 @@ set -u
 xrdb -merge "$HOME/.Xresources" 2>/dev/null || true
 [[ -r $HOME/.config/slate/Xresources ]] && xrdb -merge "$HOME/.config/slate/Xresources" 2>/dev/null || true
 
-xsetroot -solid "#1e1e2e" 2>/dev/null || true
+BG="#1e1e2e"
+[[ -r $HOME/.config/slate/background ]] && BG=$(cat "$HOME/.config/slate/background")
+xsetroot -solid "$BG" 2>/dev/null || true
 
 if [[ -r $HOME/.config/slate/wallpaper ]] && command -v feh >/dev/null 2>&1; then
   feh --bg-fill "$(cat "$HOME/.config/slate/wallpaper")" 2>/dev/null || true

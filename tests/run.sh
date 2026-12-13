@@ -69,6 +69,7 @@ python3 "$ROOT/payload/guest/theme-to-awesome.py" \
   --theme-dir "$ROOT/payload/themes" --name daybreak --home "$theme_home" >/dev/null
 check "daybreak named-ANSI palette maps" grep -q 'color1' "$theme_home/.config/awesome/slate-theme.lua"
 check "daybreak background" grep -q 'background = "#faf1e7"' "$theme_home/.config/awesome/slate-theme.lua"
+check "daybreak solid background file" grep -qx '#faf1e7' "$theme_home/.config/slate/background"
 
 python3 "$ROOT/payload/guest/theme-to-awesome.py" \
   --theme-dir "$ROOT/payload/themes" --name nightfall --home "$theme_home" >/dev/null

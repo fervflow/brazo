@@ -252,6 +252,7 @@ def main(argv: list[str]) -> int:
     (config / "rofi" / "slate.rasi").write_text(rofi_rasi(colors), encoding="utf-8")
     (config / "slate" / "Xresources").write_text(xresources(colors), encoding="utf-8")
     (config / "slate" / "theme").write_text(args.name + "\n", encoding="utf-8")
+    (config / "slate" / "background").write_text(colors["background"] + "\n", encoding="utf-8")
 
     wallpaper = first_background(theme_dir)
     wallpaper_file = config / "slate" / "wallpaper"
