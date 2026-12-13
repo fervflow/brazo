@@ -70,6 +70,7 @@ python3 "$ROOT/payload/guest/theme-to-awesome.py" \
 check "daybreak named-ANSI palette maps" grep -q 'color1' "$theme_home/.config/awesome/slate-theme.lua"
 check "daybreak background" grep -q 'background = "#faf1e7"' "$theme_home/.config/awesome/slate-theme.lua"
 check "daybreak solid background file" grep -qx '#faf1e7' "$theme_home/.config/slate/background"
+check "daybreak wallpaper selected" grep -q '1-sunrise-mountains.png' "$theme_home/.config/slate/wallpaper"
 
 python3 "$ROOT/payload/guest/theme-to-awesome.py" \
   --theme-dir "$ROOT/payload/themes" --name nightfall --home "$theme_home" >/dev/null
@@ -117,6 +118,15 @@ check "awesome key block appears once" test "$(grep -c 'slate keybindings' "$rc"
 check "dry-run exits successfully" test $? -eq 0
 check "dry-run prints a plan" grep -q '\[plan\]' "$TMP/dryrun.log"
 check "dry-run does not write a real config" test ! -e "$HOME/.config/slate/config"
+
+if ( cd "$ROOT" && ./install.sh --dry-run --distro debian --name debian \
+      --skip-termux --skip-android --no-dotfiles >/dev/null 2>&1 ); then
+  printf 'FAIL profile is required\n' >&2
+  fail=$((fail + 1))
+else
+  printf 'ok   profile is required\n'
+  pass=$((pass + 1))
+fi
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 (( fail == 0 ))

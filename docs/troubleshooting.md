@@ -8,7 +8,7 @@ Run it in the Termux app, not on a laptop shell. For a read-only plan on a
 laptop, use:
 
 ```bash
-SLATE_TEST_MODE=1 ./install.sh --dry-run --distro debian --name debian \
+SLATE_TEST_MODE=1 ./install.sh --dry-run --profile lean --distro debian --name debian \
   --profile lean --skip-termux --skip-android --no-dotfiles --no-dev
 ```
 
@@ -119,7 +119,7 @@ manually, install the missing package or drop `DOTFILES_SKIP_DEPS=1`.
 Use:
 
 ```bash
-DOTFILES_NO_SUDO=1 DOTFILES_SKIP_DEPS=1 ./bin/dotfiles --yes apply ...
+DOTFILES_NO_SUDO=1 DOTFILES_SKIP_DEPS=1 ./dotfiles --yes apply ...
 ```
 
 `keyd` is skipped under proot by design.
@@ -167,7 +167,7 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ```bash
 proot-distro backup --output ~/storage/downloads/slate-$(date +%F).tar.gz slate-debian
-./install.sh --recreate --yes
+./install.sh --profile dev --recreate --yes
 ```
 
 `--recreate` backs up the container before removing it. The backup is under

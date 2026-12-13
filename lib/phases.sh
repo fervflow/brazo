@@ -301,7 +301,7 @@ phase_dotfiles() {
   fi
 
   run_guest_shell "$USER_NAME" \
-    "cd ~/dotfiles && DOTFILES_SKIP_DEPS=1 DOTFILES_NO_SUDO=1 ./bin/dotfiles --yes apply $modules" \
+    "cd ~/dotfiles && DOTFILES_SKIP_DEPS=1 DOTFILES_NO_SUDO=1 ./dotfiles --yes apply $modules" \
     || warn "dotfiles apply reported a problem; run it manually in the guest"
 
   ok "dotfiles phase finished"
@@ -401,7 +401,7 @@ phase_verify() {
 Next:
   1. Home screen -> Widgets -> Termux:Widget -> place it.
   2. Tap "Slate" to start. Use "Slate-SAFE" if KGSL is unstable.
-  3. In the guest: cd ~/dotfiles && ./bin/dotfiles status
+  3. In the guest: cd ~/dotfiles && ./dotfiles status
   4. Check the GPU mode: cat /tmp/runtime-\$(id -u)/gpu-mode
 EOF
 }

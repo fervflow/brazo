@@ -35,7 +35,7 @@ pkg install -y git
 git clone <your-slate-remote> ~/slate
 cd ~/slate
 
-./install.sh --dry-run
+./install.sh --dry-run --profile dev
 ./install.sh --distro debian --profile dev
 ```
 
@@ -81,7 +81,7 @@ Profiles:
 --distro debian|arch      Guest distribution (default: debian)
 --name NAME               Container name (default: slate-debian / slate-arch)
 --user NAME               Linux user (default: dev)
---profile lean|dev|full   Package/tool profile (default: dev)
+--profile lean|dev|full   Required: package/tool profile (no default)
 --gpu auto|kgsl|llvmpipe  Initial GPU policy (default: auto)
 --resolution WxH          X root (default: 1920x1200)
 --dpi N                   X11 DPI (default: 120)
@@ -104,11 +104,11 @@ Profiles:
 Examples:
 
 ```bash
-./install.sh --dry-run
+./install.sh --dry-run --profile dev
 ./install.sh --distro debian --profile dev
 ./install.sh --distro arch --profile lean --gpu llvmpipe
-./install.sh --dotfiles /home/fer/Projects/dotfiles
-./install.sh --recreate --yes
+./install.sh --profile dev --dotfiles /home/fer/Projects/dotfiles
+./install.sh --profile dev --recreate --yes
 ```
 
 ---
@@ -187,7 +187,7 @@ The installer can clone `fervflow/dotfiles` or copy a local checkout. It runs:
 
 ```bash
 DOTFILES_SKIP_DEPS=1 DOTFILES_NO_SUDO=1 \
-  ./bin/dotfiles --yes apply zsh bash-bridge prompt-omp mise terminal-kitty git
+  ./dotfiles --yes apply zsh bash-bridge prompt-omp mise terminal-kitty git
 ```
 
 The base packages are installed first, so the dotfiles installer should not need
@@ -200,14 +200,14 @@ The default remote is `https://github.com/fervflow/dotfiles.git` on
 guest). If you change the dotfiles repo, re-run:
 
 ```bash
-./install.sh --skip-termux --skip-android --no-dev --yes
+./install.sh --profile lean --skip-termux --skip-android --no-dev --yes
 ```
 
 or, inside the guest:
 
 ```bash
 cd ~/dotfiles
-./bin/dotfiles apply zsh bash-bridge prompt-omp mise terminal-kitty git
+./dotfiles apply zsh bash-bridge prompt-omp mise terminal-kitty git
 ```
 
 ---
@@ -254,7 +254,8 @@ They use temporary directories and do not touch a real HOME.
 - 16 KB-page kernels are detected but not supported by every tool; check
   `getconf PAGESIZE`. The llama.cpp expert pager, for example, needs 4 KB.
 - AUR source builds may fail at `fakeroot`; use `-bin` packages or the Debian
-  profile.
+  profile. See [docs/aur-and-root.md](docs/aur-and-root.md) for the broker design
+  and what Omnihome/BlackFireAlex do.
 - Playwright uses Chromium; branded Chrome is not available on Linux arm64.
 - Omarchy itself is not installed; only its palettes are used.
 - The installer does not replace your `~/.config/awesome/rc.lua`; it patches it

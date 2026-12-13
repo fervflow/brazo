@@ -6,7 +6,8 @@
 DISTRO=${DISTRO:-debian}
 NAME=${NAME:-}
 USER_NAME=${USER_NAME:-dev}
-PROFILE=${PROFILE:-dev}
+PROFILE=${PROFILE:-}
+NO_DEV=${NO_DEV:-0}
 GPU_MODE=${GPU_MODE:-auto}
 RESOLUTION=${RESOLUTION:-1920x1200}
 DPI=${DPI:-120}
@@ -27,7 +28,7 @@ Options:
   --distro debian|arch      Guest distribution (default: debian)
   --name NAME               Container name (default: slate-debian / slate-arch)
   --user NAME               Linux user inside the guest (default: dev)
-  --profile lean|dev|full   Package/tool profile (default: dev)
+  --profile lean|dev|full   Required: package/tool profile
   --gpu auto|kgsl|llvmpipe  Initial GPU policy (default: auto)
   --resolution WxH          Termux:X11 X root (default: 1920x1200)
   --dpi N                   X11 DPI (default: 120)
@@ -54,10 +55,10 @@ Profiles:
   full  dev + the extra desktop packages (browser, file manager, media tools).
 
 Examples:
-  ./install.sh --dry-run
+  ./install.sh --dry-run --profile dev
   ./install.sh --distro debian --profile dev
   ./install.sh --distro arch --profile lean --gpu llvmpipe
-  ./install.sh --dotfiles /home/fer/Projects/dotfiles
+  ./install.sh --profile dev --dotfiles /home/fer/Projects/dotfiles
 EOF
 }
 
@@ -74,7 +75,7 @@ parse_args() {
       --dotfiles) shift; DOTFILES_SOURCE=${1:-}; [[ -n $DOTFILES_SOURCE ]] || die "--dotfiles needs a value" ;;
       --dotfiles-branch) shift; DOTFILES_BRANCH=${1:-}; [[ -n $DOTFILES_BRANCH ]] || die "--dotfiles-branch needs a value" ;;
       --no-dotfiles) WITH_DOTFILES=0 ;;
-      --no-dev) WITH_DEV=0; [[ $PROFILE == dev || $PROFILE == full ]] && PROFILE=lean ;;
+      --no-dev) NO_DEV=1 ;;
       --skip-storage) SKIP_STORAGE=1 ;;
       --skip-termux) SKIP_TERMUX=1 ;;
       --skip-android) SKIP_ANDROID=1 ;;
@@ -93,6 +94,7 @@ parse_args() {
   done
 
   case $DISTRO in debian|arch) ;; *) die "unsupported distro: $DISTRO (use debian or arch)" ;; esac
+  [[ -n $PROFILE ]] || die "choose a profile: --profile lean|dev|full (there is no default)"
   case $PROFILE in lean|dev|full) ;; *) die "unsupported profile: $PROFILE (use lean, dev or full)" ;; esac
   case $GPU_MODE in auto|kgsl|llvmpipe|virgl) ;; *) die "unsupported GPU mode: $GPU_MODE" ;; esac
   [[ $RESOLUTION =~ ^[0-9]{3,5}x[0-9]{3,5}$ ]] || die "resolution must look like 1920x1200"
@@ -104,8 +106,12 @@ parse_args() {
   fi
   [[ $NAME =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "invalid container name: $NAME"
 
-  if (( WITH_DEV )) && [[ $PROFILE == lean ]]; then
+  if (( NO_DEV )); then
     WITH_DEV=0
+  elif [[ $PROFILE == lean ]]; then
+    WITH_DEV=0
+  else
+    WITH_DEV=1
   fi
 }
 
