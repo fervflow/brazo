@@ -179,7 +179,7 @@ slate-packages --list   # inspect the catalog and package names
 slate-settings          # theme and wallpaper picker (also Mod+Shift+s)
 
 # Root guest login on the Termux side:
-proot-distro login slate-debian --user root -- /usr/local/bin/slate-packages
+proot-distro login <container> --user root -- /usr/local/bin/slate-packages
 ```
 
 The Termux:Widget **Slate-Settings** shortcut and Awesome’s `Mod+Shift+s` run the
