@@ -9,7 +9,7 @@ fi
 BRAZO_DISTRO="${BRAZO_DISTRO:-brazo-debian}"
 proot-distro kill "$BRAZO_DISTRO" 2>/dev/null || true
 pkill -f com.termux.x11.CmdEntryPoint 2>/dev/null || true
-pkill -f termux-x11 2>/dev/null || true
+pkill -f 'termux-x11 .*:' 2>/dev/null || true
 pulseaudio --kill 2>/dev/null || true
 termux-wake-unlock 2>/dev/null || true
 echo "brazo: stopped"

@@ -178,6 +178,16 @@ If your Adreno 810 is clean for a day, set `BRAZO_GPU_MODE=kgsl` in
 `BRAZO_GPU_MODE` in `~/.config/brazo/session.env` is used when the host does not
 pass `GPU_MODE`; the Termux launcher always passes it.
 
+On the 12-inch tablet, `1600x1024` is a good responsiveness/space compromise
+(about 29% fewer pixels than `1920x1200`). Termux:X11 accepts these exact
+resolutions, including `1600x1024`, `1920x1080`, `1920x1200` and `2560x1600`.
+Set one and restart Brazo:
+
+```bash
+termux-x11-preference "displayResolutionExact:1600x1024"
+# then Brazo-Stop, then Brazo
+```
+
 ---
 
 ## Optional apps and settings
