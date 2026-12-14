@@ -80,6 +80,13 @@ def main(argv: list[str]) -> int:
         count=1,
     )
 
+    text = re.sub(
+        r'(?m)^(\s*)modkey\s*=\s*"[^"]*"',
+        r'\1modkey = "Mod1"',
+        text,
+        count=1,
+    )
+
     if 'local dpi = require("beautiful.xresources").apply_dpi' not in text:
         text = re.sub(
             r'(?m)^(local beautiful = require\("beautiful"\)\s*)$',

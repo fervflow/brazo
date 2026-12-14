@@ -12,6 +12,33 @@ BRAZO_TEST_MODE=1 ./install.sh --dry-run --profile lean --user dev --distro debi
   --skip-termux --skip-android --no-dotfiles --no-dev
 ```
 
+### Mod shortcuts trigger Android
+
+Brazo uses **left Alt** as Awesome’s `modkey` (`Mod1`). If Super still reaches
+Android, check that `dexMetaKeyCapture:true` and `filterOutWinkey:true` are set:
+
+```bash
+termux-x11-preference list | grep -E 'dexMetaKeyCapture|filterOutWinkey'
+```
+
+Then restart the session. The accessibility service must also be enabled:
+
+```bash
+termux-x11-preference "enableAccessibilityServiceAutomatically:true"
+```
+
+### The extra-keys bar is in the way
+
+It is hidden by default. To show or hide it:
+
+```bash
+termux-x11-preference "showAdditionalKbd:false"  # hide
+termux-x11-preference "showAdditionalKbd:true"   # show
+```
+
+Stock Termux:X11 does not auto-hide it for a physical keyboard; it is a manual
+preference (three-finger swipe down also toggles it on some setups).
+
 ### `brazo-packages` says an entry is external
 
 The catalog entry needs a vendor repository, an AUR helper or a manual build.

@@ -195,6 +195,9 @@ check "Debian installs the SVG pixbuf loader" grep -q 'librsvg2-common' "$ROOT/p
 check "Arch installs the SVG pixbuf loader" grep -q 'adwaita-icon-theme gnome-themes-extra librsvg' "$ROOT/payload/guest/setup-arch.sh"
 check "Templates directory is created" grep -q 'BRAZO_HOME/Templates' "$ROOT/payload/guest/setup-common.sh"
 check "Termux:X11 preferences use key:value" grep -q 'displayResolutionMode:exact' "$ROOT/lib/phases.sh"
+check "extra keys bar is hidden" grep -q 'showAdditionalKbd:false' "$ROOT/lib/phases.sh"
+check "system shortcuts are intercepted" grep -q 'dexMetaKeyCapture:true' "$ROOT/lib/phases.sh"
+check "Windows key is filtered" grep -q 'filterOutWinkey:true' "$ROOT/lib/phases.sh"
 check_not "Termux:X11 preferences no longer use key=value" grep -q 'displayResolutionMode=' "$ROOT/lib/phases.sh"
 check "guest user gets a primary group" grep -q 'groupadd "$BRAZO_USER"' "$ROOT/payload/guest/setup-debian.sh"
 check "proot-distro version comes from help" grep -q 'proot-distro help' "$ROOT/lib/detect.sh"
@@ -219,6 +222,7 @@ local gears = require("gears")
 local awful = require("awful")
 local beautiful = require("beautiful")
 beautiful.init(gears.filesystem.get_themes_dir() .. "theme.lua")
+modkey = "Mod4"
 terminal = "xterm"
 awful.tag({ "1", "2" }, s, awful.layout.layouts[1])
 awful.wibar({ position = "top", screen = s })
@@ -229,6 +233,7 @@ EOF
 python3 "$ROOT/payload/guest/configure-awesome.py" --file "$rc" >/dev/null
 check "awesome theme include" grep -q 'get_configuration_dir() .. "theme.lua"' "$rc"
 check "awesome terminal" grep -q 'terminal = os.getenv("BRAZO_TERMINAL") or "kitty"' "$rc"
+check "awesome modkey is Alt" grep -q '^modkey = "Mod1"$' "$rc"
 check "awesome dpi helper" grep -q 'local dpi = require' "$rc"
 check "awesome wibar height" grep -q 'height = dpi(36)' "$rc"
 check "awesome titlebar size" grep -q 'awful.titlebar(c, { size = dpi(36) })' "$rc"
