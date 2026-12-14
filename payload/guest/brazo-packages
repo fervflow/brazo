@@ -2,20 +2,37 @@
 # brazo-packages: category-based optional package installer/remover.
 # Run as root inside the guest, or through the Termux wrapper of the same name.
 set -Eeuo pipefail
+export LC_ALL=C
 
 CATALOG="${BRAZO_CATALOG:-/usr/local/share/brazo/packages.tsv}"
+MANIFEST_DIR="${BRAZO_MANIFEST_DIR:-/usr/local/share/brazo/manifests}"
 MODE=install
+START_MODE=""
 DUMP_CATEGORY=""
+WORKDIR=""
+
+cleanup() {
+  if [[ -n $WORKDIR && -d $WORKDIR ]]; then
+    rm -rf -- "$WORKDIR"
+  fi
+}
+trap cleanup EXIT
 
 usage() {
   cat <<'EOF'
-Usage: brazo-packages [--remove] [--list]
+Usage: brazo-packages [--install|--remove] [--list]
 
-Interactive categories (fzf, multi-select):
-  install optional packages from the brazo catalog
-  --remove  uninstall packages from the same catalog
-  --list    print the catalog and exit
-  --dump C  print the rows for category C on this distro (debug)
+Interactive menu:
+  choose Install or Remove, then a category, then one or more packages.
+  Esc in a category returns to the category list; Esc at the top asks to quit.
+  Removal shows the packages, file counts and the user data that will be kept,
+  then asks for confirmation. Package files and configuration are purged;
+  wrappers and vendor repository files created by Brazo are removed too.
+
+  --install   open the category list in install mode
+  --remove    open the category list in remove mode
+  --list      print the catalog and exit
+  --dump C    print the raw rows for category C on this distro (debug)
 
 The base packages installed by the installer are not in this catalog. Entries
 marked [external] need a vendor repository, an AUR helper or a manual build;
@@ -25,7 +42,8 @@ EOF
 
 while (( $# )); do
   case $1 in
-    --remove|-r) MODE=remove ;;
+    --install|-i) START_MODE=install ;;
+    --remove|-r) START_MODE=remove ;;
     --list|-l) MODE=list ;;
     --dump) shift; DUMP_CATEGORY=${1:-}; [[ -n $DUMP_CATEGORY ]] || { echo "brazo-packages: --dump needs a category" >&2; exit 2; } ;;
     -h|--help) usage; exit 0 ;;
@@ -63,7 +81,18 @@ categories() {
   awk -F'\t' '!/^#/ && NF >= 8 && !seen[$1]++ { print $1 }' "$CATALOG"
 }
 
-items_for() {
+catalog_rows() {
+  local category=$1
+  awk -F'\t' -v c="$category" -v col="$PKGCOL" '
+    BEGIN { OFS = "\t" }
+    !/^#/ && NF >= 8 && $1 == c {
+      print $2, $3, $4, $7, $col
+    }
+  ' "$CATALOG"
+}
+
+# Kept for --dump compatibility with older scripts and tests.
+dump_items_for() {
   local category=$1
   awk -F'\t' -v c="$category" -v col="$PKGCOL" -v mode="$MODE" '
     BEGIN { OFS = "\t" }
@@ -82,12 +111,301 @@ hint_for() {
   awk -F'\t' -v id="$1" '!/^#/ && $2 == id { print $8; exit }' "$CATALOG"
 }
 
+declare -A INSTALLED_SET=()
+INSTALLED_LOADED=0
+
+load_installed_packages() {
+  local pkg status
+  (( INSTALLED_LOADED )) && return 0
+  INSTALLED_LOADED=1
+  case $DISTRO in
+    debian)
+      while IFS=$'\t' read -r pkg status; do
+        if [[ $status == "install ok installed" ]]; then
+          INSTALLED_SET[$pkg]=1
+        fi
+      done < <(dpkg-query -W -f='${Package}\t${Status}\n' 2>/dev/null || true)
+      ;;
+    arch)
+      while IFS= read -r pkg; do
+        [[ -n $pkg ]] && INSTALLED_SET[$pkg]=1
+      done < <(pacman -Qq 2>/dev/null || true)
+      ;;
+  esac
+}
+
+invalidate_installed_packages() {
+  INSTALLED_LOADED=0
+  INSTALLED_SET=()
+}
+
 installed() {
   local pkg=$1
-  case $DISTRO in
-    debian) dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q 'install ok installed' ;;
-    arch) pacman -Q "$pkg" >/dev/null 2>&1 ;;
+  [[ -n $pkg && $pkg != - ]] || return 1
+  load_installed_packages
+  [[ -n ${INSTALLED_SET[$pkg]:-} ]]
+}
+
+packages_any_installed() {
+  local packages=$1 p
+  local -a parts=()
+  IFS=',' read -r -a parts <<<"$packages"
+  for p in "${parts[@]}"; do
+    [[ -n $p ]] || continue
+    installed "$p" && return 0
+  done
+  return 1
+}
+
+packages_all_installed() {
+  local packages=$1 p
+  local -a parts=()
+  IFS=',' read -r -a parts <<<"$packages"
+  for p in "${parts[@]}"; do
+    [[ -n $p ]] || continue
+    installed "$p" || return 1
+  done
+  return 0
+}
+
+external_installable() {
+  case $1 in
+    helium) [[ $DISTRO == debian ]] ;;
+    vscode) return 0 ;;
+    *) return 1 ;;
   esac
+}
+
+external_installed() {
+  case $1 in
+    vscode)
+      [[ -x /usr/share/code/bin/code || -d /opt/VSCode-linux-arm64 ]]
+      ;;
+    helium)
+      [[ $DISTRO == debian ]] && installed helium-bin
+      ;;
+    opencode)
+      [[ -n ${BRAZO_USER:-} && -x /home/$BRAZO_USER/.opencode/bin/opencode ]]
+      ;;
+    *) return 1 ;;
+  esac
+}
+
+entry_installed() {
+  local id=$1 kind=$2 packages=$3
+  if [[ $kind == external ]]; then
+    external_installed "$id"
+  else
+    packages_any_installed "$packages"
+  fi
+}
+
+category_installed_count() {
+  local category=$1 count=0 id label desc kind pkg
+  while IFS=$'\t' read -r id label desc kind pkg; do
+    if entry_installed "$id" "$kind" "$pkg"; then
+      count=$((count + 1))
+    fi
+  done < <(catalog_rows "$category")
+  printf '%d\n' "$count"
+}
+
+category_available_count() {
+  local category=$1 count=0 id label desc kind pkg
+  while IFS=$'\t' read -r id label desc kind pkg; do
+    if [[ $kind == external ]]; then
+      count=$((count + 1))
+    elif [[ -n $pkg && $pkg != - ]]; then
+      count=$((count + 1))
+    fi
+  done < <(catalog_rows "$category")
+  printf '%d\n' "$count"
+}
+
+category_rows() {
+  local category n
+  while IFS= read -r category; do
+    if [[ $MODE == remove ]]; then
+      n=$(category_installed_count "$category")
+      (( n > 0 )) || continue
+      printf '%s\t%s - %d installed\n' "$category" "$category" "$n"
+    else
+      n=$(category_available_count "$category")
+      (( n > 0 )) || continue
+      printf '%s\t%s - %d available\n' "$category" "$category" "$n"
+    fi
+  done < <(categories)
+}
+
+items_for_tui() {
+  local category=$1 id label desc kind pkg marker
+  while IFS=$'\t' read -r id label desc kind pkg; do
+    if [[ $kind == external ]]; then
+      marker=""
+      if external_installed "$id"; then
+        marker=" [installed]"
+      elif ! external_installable "$id"; then
+        marker=" [manual]"
+      fi
+      printf '%s\t%s - %s%s\t%s\t%s\n' "$id" "$label" "$desc" "$marker" "${pkg:--}" "$kind"
+    else
+      [[ -n $pkg && $pkg != - ]] || continue
+      if [[ $MODE == remove ]]; then
+        packages_any_installed "$pkg" || continue
+        marker=" [installed]"
+      else
+        marker=""
+        if packages_all_installed "$pkg"; then
+          marker=" [installed]"
+        fi
+      fi
+      printf '%s\t%s - %s%s\t%s\t%s\n' "$id" "$label" "$desc" "$marker" "$pkg" "$kind"
+    fi
+  done < <(catalog_rows "$category")
+}
+
+pause() {
+  local message=${1:-"Press Enter to continue."}
+  read -r -p "$message " _ || true
+  echo
+}
+
+confirm_exit() {
+  local reply=""
+  echo
+  read -r -p "Exit brazo-packages? [y/N] " reply || true
+  [[ ${reply:-} =~ ^[Yy]$ ]]
+}
+
+main_menu() {
+  printf '%s\n' "Install packages" "Remove packages" "Quit" |
+    fzf --prompt='Brazo packages> ' --height=30% --reverse \
+      --header='Enter selects - Esc asks to quit'
+}
+
+human_size() {
+  awk -v b="${1:-0}" 'BEGIN {
+    split("B KiB MiB GiB TiB", u, " ")
+    i = 1
+    while (b >= 1024 && i < 5) { b /= 1024; i++ }
+    if (i == 1) printf "%d %s", b, u[i]
+    else printf "%.1f %s", b, u[i]
+  }'
+}
+
+package_files() {
+  local pkg=$1 f
+  {
+    case $DISTRO in
+      debian) dpkg -L "$pkg" 2>/dev/null || true ;;
+      arch) pacman -Qlq "$pkg" 2>/dev/null || true ;;
+    esac
+  } | while IFS= read -r f; do
+    if [[ -f $f || -L $f ]]; then
+      printf '%s\n' "$f"
+    fi
+  done
+}
+
+parse_apt_removal() {
+  awk '
+    /^The following packages will be REMOVED:/ { active = 1; next }
+    active && /^[[:space:]]*$/ { next }
+    active && /^[[:space:]]/ {
+      for (i = 1; i <= NF; i++) {
+        gsub(/\*$/, "", $i)
+        print $i
+      }
+      next
+    }
+    active { exit }
+  '
+}
+
+shared_files() {
+  local list=$1 line owners path owner
+  local -a files=()
+  mapfile -t files < "$list"
+  (( ${#files[@]} )) || return 0
+  {
+    printf '%s\0' "${files[@]}" | xargs -0 -r dpkg-query -S 2>/dev/null || true
+  } | while IFS= read -r line; do
+    owners=${line%%:*}
+    path=${line#*: }
+    local keep=0
+    for owner in ${owners//,/ }; do
+      if [[ -z ${REMOVAL_SET[$owner]:-} ]]; then
+        keep=1
+      fi
+    done
+    if (( keep )); then
+      printf '%s\t%s\n' "$path" "$owners"
+    fi
+  done
+}
+
+record_brazo_file() {
+  local id=$1 path=$2 manifest
+  install -d -m 0755 "$MANIFEST_DIR"
+  manifest="$MANIFEST_DIR/$id.list"
+  grep -qxF -- "$path" "$manifest" 2>/dev/null || printf '%s\n' "$path" >> "$manifest"
+}
+
+reset_manifest() {
+  local id=$1
+  install -d -m 0755 "$MANIFEST_DIR"
+  : > "$MANIFEST_DIR/$id.list"
+}
+
+known_brazo_files() {
+  local id=$1
+  case $id in
+    vscode)
+      if [[ -n ${BRAZO_USER:-} ]]; then
+        printf '%s\n' "/home/$BRAZO_USER/.local/bin/code"
+        printf '%s\n' "/home/$BRAZO_USER/.local/share/applications/code.desktop"
+      fi
+      if [[ $DISTRO == arch ]]; then
+        printf '%s\n' /opt/VSCode-linux-arm64
+      fi
+      ;;
+    helium)
+      printf '%s\n' /usr/share/keyrings/helium.gpg
+      printf '%s\n' /etc/apt/sources.list.d/helium.list
+      ;;
+    opencode)
+      if [[ -n ${BRAZO_USER:-} ]]; then
+        printf '%s\n' "/home/$BRAZO_USER/.opencode"
+        printf '%s\n' "/home/$BRAZO_USER/.local/bin/opencode"
+      fi
+      ;;
+  esac
+  return 0
+}
+
+user_data_paths() {
+  local id=$1
+  case $id in
+    vscode)
+      [[ -n ${BRAZO_USER:-} ]] || return 0
+      printf '%s\n' "/home/$BRAZO_USER/.config/Code"
+      printf '%s\n' "/home/$BRAZO_USER/.vscode"
+      printf '%s\n' "/home/$BRAZO_USER/.vscode-server"
+      ;;
+    helium)
+      [[ -n ${BRAZO_USER:-} ]] || return 0
+      printf '%s\n' "/home/$BRAZO_USER/.config/net.imput.helium"
+      printf '%s\n' "/home/$BRAZO_USER/.cache/net.imput.helium"
+      ;;
+    opencode)
+      [[ -n ${BRAZO_USER:-} ]] || return 0
+      printf '%s\n' "/home/$BRAZO_USER/.config/opencode"
+      printf '%s\n' "/home/$BRAZO_USER/.local/share/opencode"
+      printf '%s\n' "/home/$BRAZO_USER/.local/state/opencode"
+      printf '%s\n' "/home/$BRAZO_USER/.cache/opencode"
+      ;;
+  esac
+  return 0
 }
 
 install_code_wrapper() {
@@ -109,6 +427,7 @@ install_code_wrapper() {
     return 1
   fi
   install -d -o "$user" -g "$user" "$home/.local/bin" "$home/.local/share/applications"
+  reset_manifest vscode
   sed "s|@CODE_BIN@|$code_bin|" "$wrapper" > "$home/.local/bin/code"
   chmod 0755 "$home/.local/bin/code"
   cat > "$home/.local/share/applications/code.desktop" <<EOF
@@ -123,6 +442,8 @@ Categories=Development;IDE;TextEditor;
 StartupWMClass=Code
 EOF
   chown "$user:$user" "$home/.local/bin/code" "$home/.local/share/applications/code.desktop"
+  record_brazo_file vscode "$home/.local/bin/code"
+  record_brazo_file vscode "$home/.local/share/applications/code.desktop"
 }
 
 install_helium() {
@@ -132,10 +453,13 @@ install_helium() {
   fi
   local keyring=/usr/share/keyrings/helium.gpg list=/etc/apt/sources.list.d/helium.list
   install -d /usr/share/keyrings
+  reset_manifest helium
   curl -fsSL https://raw.githubusercontent.com/imputnet/helium-linux/main/pubkey.asc \
     | gpg --dearmor --yes -o "$keyring"
   printf 'deb [arch=amd64,arm64 signed-by=%s] https://pkg.helium.computer/deb stable main\n' "$keyring" > "$list"
   chmod 0644 "$keyring" "$list"
+  record_brazo_file helium "$keyring"
+  record_brazo_file helium "$list"
   apt-get update
   DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends helium-bin
 }
@@ -160,14 +484,6 @@ install_vscode() {
   install_code_wrapper
 }
 
-external_installable() {
-  case $1 in
-    helium) [[ $DISTRO == debian ]] ;;
-    vscode) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-
 install_external() {
   case $1 in
     helium) install_helium ;;
@@ -176,99 +492,95 @@ install_external() {
   esac
 }
 
-if [[ -n $DUMP_CATEGORY ]]; then
-  items_for "$DUMP_CATEGORY"
-  exit 0
-fi
-
-if [[ ${EUID:-$(id -u)} -ne 0 ]]; then
-  echo "brazo-packages: run as root (or use the Termux wrapper)" >&2
-  exit 1
-fi
-
-if ! command -v fzf >/dev/null 2>&1; then
-  echo "brazo-packages: fzf is required (install it in the guest)" >&2
-  exit 1
-fi
-
-category=$(categories | fzf --prompt='Category> ' --height=40% --reverse --header='Tab selects, Enter confirms') || exit 0
-[[ -n ${category:-} ]] || exit 0
-
-tmp=$(mktemp)
-trap 'rm -f "$tmp"' EXIT
-if [[ $MODE == remove ]]; then
-  while IFS=$'\t' read -r id label packages; do
-    [[ -n ${packages:-} ]] || continue
-    first=${packages%%,*}
-    if installed "$first"; then
-      printf '%s\t%s\t%s\n' "$id" "$label" "$packages" >> "$tmp"
-    fi
-  done < <(items_for "$category")
-else
-  items_for "$category" > "$tmp"
-fi
-
-if [[ ! -s $tmp ]]; then
-  echo "brazo-packages: nothing installed/available in $category"
-  exit 0
-fi
-
-mapfile -t selected < <(fzf --multi --delimiter=$'\t' --with-nth=2..2 \
-  --prompt="$category> " --height=70% --reverse \
-  --header='Tab selects, Enter confirms' < "$tmp")
-(( ${#selected[@]} )) || exit 0
-
-pkgs=()
-external_actions=()
-external_hints=()
-for line in "${selected[@]}"; do
-  id=$(cut -f1 <<<"$line")
-  packages=$(cut -f3 <<<"$line")
-  if [[ -z ${packages:-} ]]; then
-    if external_installable "$id"; then
-      external_actions+=("$id")
-    else
-      external_hints+=("$id")
-    fi
-    continue
-  fi
-  IFS=',' read -r -a parts <<<"$packages"
-  pkgs+=("${parts[@]}")
-done
-
-for id in "${external_hints[@]}"; do
-  hint=$(hint_for "$id")
-  printf 'brazo-packages: %s is not automated%s\n' "$id" "${hint:+ — $hint}" >&2
-done
-
-if (( ${#pkgs[@]} == 0 && ${#external_actions[@]} == 0 )); then
-  exit 0
-fi
-
-if (( ${#pkgs[@]} )); then
-  mapfile -t pkgs < <(printf '%s\n' "${pkgs[@]}" | sed '/^$/d' | sort -u)
-fi
-
-echo
-if (( ${#pkgs[@]} )); then
-  printf 'Packages: %s\n' "${pkgs[*]}"
-fi
-if (( ${#external_actions[@]} )); then
-  printf 'External installers: %s\n' "${external_actions[*]}"
-fi
-if [[ $MODE == remove ]]; then
-  read -r -p "Remove these packages? [y/N] " reply
-else
-  read -r -p "Apply these changes? [y/N] " reply
-fi
-[[ ${reply:-} =~ ^[Yy]$ ]] || exit 0
-
-if [[ $MODE == remove ]]; then
+remove_vscode() {
   case $DISTRO in
-    debian) DEBIAN_FRONTEND=noninteractive apt-get remove -y --auto-remove -- "${pkgs[@]}" ;;
-    arch) pacman -Rns --noconfirm -- "${pkgs[@]}" ;;
+    debian)
+      if installed code; then
+        DEBIAN_FRONTEND=noninteractive apt-get purge -y --auto-remove -- code
+      fi
+      ;;
+    arch)
+      rm -rf -- /opt/VSCode-linux-arm64
+      ;;
   esac
-else
+  if [[ -n ${BRAZO_USER:-} ]]; then
+    rm -f -- "/home/$BRAZO_USER/.local/bin/code" \
+      "/home/$BRAZO_USER/.local/share/applications/code.desktop"
+  fi
+}
+
+remove_helium() {
+  if installed helium-bin; then
+    DEBIAN_FRONTEND=noninteractive apt-get purge -y --auto-remove -- helium-bin
+  fi
+  rm -f -- /usr/share/keyrings/helium.gpg /etc/apt/sources.list.d/helium.list
+}
+
+remove_opencode() {
+  if [[ -n ${BRAZO_USER:-} ]]; then
+    rm -rf -- "/home/$BRAZO_USER/.opencode"
+    rm -f -- "/home/$BRAZO_USER/.local/bin/opencode"
+  else
+    echo "brazo-packages: BRAZO_USER is unset; remove ~/.opencode manually" >&2
+  fi
+}
+
+remove_external() {
+  case $1 in
+    vscode) remove_vscode ;;
+    helium) remove_helium ;;
+    opencode) remove_opencode ;;
+    *) echo "brazo-packages: no automated uninstaller for $1" >&2 ;;
+  esac
+}
+
+confirm_and_install() {
+  local line id label pkg kind p hint
+  local -a pkgs=() external_actions=() external_hints=() parts=()
+  for line in "$@"; do
+    IFS=$'\t' read -r id label pkg kind <<<"$line"
+    if [[ $kind == external ]]; then
+      if external_installable "$id"; then
+        external_actions+=("$id")
+      else
+        external_hints+=("$id")
+      fi
+      continue
+    fi
+    IFS=',' read -r -a parts <<<"$pkg"
+    for p in "${parts[@]}"; do
+      [[ -n $p ]] && pkgs+=("$p")
+    done
+  done
+
+  if (( ${#pkgs[@]} )); then
+    mapfile -t pkgs < <(printf '%s\n' "${pkgs[@]}" | sed '/^$/d' | sort -u)
+  fi
+
+  echo
+  if (( ${#pkgs[@]} )); then
+    printf 'Packages to install: %s\n' "${pkgs[*]}"
+  fi
+  if (( ${#external_actions[@]} )); then
+    printf 'External installers: %s\n' "${external_actions[*]}"
+  fi
+  for id in "${external_hints[@]}"; do
+    hint=$(hint_for "$id")
+    printf 'Manual only: %s%s\n' "$id" "${hint:+ - $hint}"
+  done
+
+  if (( ${#pkgs[@]} == 0 && ${#external_actions[@]} == 0 )); then
+    pause "Nothing automated here. Press Enter to go back."
+    return 0
+  fi
+
+  local reply=""
+  read -r -p "Apply these changes? [y/N] " reply || true
+  if [[ ! ${reply:-} =~ ^[Yy]$ ]]; then
+    echo "Cancelled."
+    return 0
+  fi
+
   if (( ${#pkgs[@]} )); then
     case $DISTRO in
       debian)
@@ -283,6 +595,337 @@ else
   for id in "${external_actions[@]}"; do
     install_external "$id"
   done
+  invalidate_installed_packages
+
+  echo
+  echo "brazo-packages: installation finished"
+  pause "Press Enter to return to the category."
+}
+
+confirm_and_remove() {
+  local line id label pkg kind p first
+  local -a ids=() ext=() repo_pkgs=() external_pkgs=() sim_pkgs=() removal=() parts=()
+  local -A seen_pkg=()
+
+  for line in "$@"; do
+    IFS=$'\t' read -r id label pkg kind <<<"$line"
+    ids+=("$id")
+    if [[ $kind == external ]]; then
+      ext+=("$id")
+      continue
+    fi
+    IFS=',' read -r -a parts <<<"$pkg"
+    for p in "${parts[@]}"; do
+      [[ -n $p ]] || continue
+      installed "$p" || continue
+      if [[ -n ${seen_pkg[$p]:-} ]]; then
+        continue
+      fi
+      seen_pkg[$p]=1
+      repo_pkgs+=("$p")
+    done
+  done
+
+  for id in "${ext[@]}"; do
+    case $id in
+      vscode) installed code && external_pkgs+=(code) ;;
+      helium) installed helium-bin && external_pkgs+=(helium-bin) ;;
+    esac
+  done
+
+  if (( ${#repo_pkgs[@]} )); then
+    sim_pkgs+=("${repo_pkgs[@]}")
+  fi
+  if (( ${#external_pkgs[@]} )); then
+    sim_pkgs+=("${external_pkgs[@]}")
+  fi
+
+  if (( ${#sim_pkgs[@]} == 0 && ${#ext[@]} == 0 )); then
+    pause "Nothing installed here. Press Enter to go back."
+    return 0
+  fi
+
+  local sim_out=$WORKDIR/apt-sim
+  if [[ $DISTRO == debian && ${#sim_pkgs[@]} -gt 0 ]]; then
+    if ! DEBIAN_FRONTEND=noninteractive apt-get -s purge --auto-remove -- "${sim_pkgs[@]}" > "$sim_out" 2>&1; then
+      echo "Could not simulate the removal:" >&2
+      sed 's/^/  /' "$sim_out" >&2
+      pause "Press Enter to go back."
+      return 0
+    fi
+    mapfile -t removal < <(parse_apt_removal < "$sim_out")
+  fi
+  if (( ${#removal[@]} == 0 )); then
+    removal=("${sim_pkgs[@]}")
+  fi
+
+  local extra_removed=0
+  if (( ${#removal[@]} > ${#sim_pkgs[@]} )); then
+    extra_removed=$(( ${#removal[@]} - ${#sim_pkgs[@]} ))
+  fi
+
+  local files_list=$WORKDIR/files.list
+  local conf_list=$WORKDIR/conffiles.list
+  local shared_list=$WORKDIR/shared.list
+  : > "$files_list"
+  : > "$conf_list"
+  : > "$shared_list"
+  for p in "${sim_pkgs[@]}"; do
+    package_files "$p" >> "$files_list"
+    case $DISTRO in
+      debian)
+        if [[ -r /var/lib/dpkg/info/$p.conffiles ]]; then
+          cat "/var/lib/dpkg/info/$p.conffiles" >> "$conf_list"
+        fi
+        ;;
+      arch)
+        package_files "$p" | awk '/^\/etc\//' >> "$conf_list"
+        ;;
+    esac
+  done
+  sort -u "$files_list" -o "$files_list"
+  sort -u "$conf_list" -o "$conf_list"
+
+  local file_count conf_count total_bytes=0 shared_count=0
+  file_count=$(wc -l < "$files_list")
+  conf_count=$(wc -l < "$conf_list")
+  if (( file_count > 0 )); then
+    du -cb --files0-from=<(tr '\n' '\0' < "$files_list") > "$WORKDIR/du.out" 2>/dev/null || true
+    total_bytes=$(awk 'END { print $1 + 0 }' "$WORKDIR/du.out")
+  fi
+
+  if [[ $DISTRO == debian && -s $files_list ]]; then
+    declare -A REMOVAL_SET=()
+    for p in "${removal[@]}"; do
+      REMOVAL_SET[$p]=1
+    done
+    shared_files "$files_list" > "$shared_list" || true
+    shared_count=$(wc -l < "$shared_list")
+  fi
+
+  local -a brazo_files=() user_data=()
+  local -A brazo_seen=()
+  for id in "${ids[@]}"; do
+    if [[ -r $MANIFEST_DIR/$id.list ]]; then
+      while IFS= read -r p; do
+        [[ -n $p ]] || continue
+        [[ -e $p || -L $p ]] || continue
+        if [[ -n ${brazo_seen[$p]:-} ]]; then
+          continue
+        fi
+        brazo_seen[$p]=1
+        brazo_files+=("$p")
+      done < "$MANIFEST_DIR/$id.list"
+    fi
+    while IFS= read -r p; do
+      [[ -n $p ]] || continue
+      [[ -e $p || -L $p ]] || continue
+      if [[ -n ${brazo_seen[$p]:-} ]]; then
+        continue
+      fi
+      brazo_seen[$p]=1
+      brazo_files+=("$p")
+    done < <(known_brazo_files "$id")
+  done
+
+  local brazo_bytes=0
+  if (( ${#brazo_files[@]} )); then
+    du -scb -- "${brazo_files[@]}" > "$WORKDIR/brazo-du.out" 2>/dev/null || true
+    brazo_bytes=$(awk 'END { print $1 + 0 }' "$WORKDIR/brazo-du.out")
+  fi
+
+  local -A user_seen=()
+  for id in "${ids[@]}"; do
+    while IFS= read -r p; do
+      [[ -n $p && -e $p ]] || continue
+      if [[ -n ${user_seen[$p]:-} ]]; then
+        continue
+      fi
+      user_seen[$p]=1
+      user_data+=("$p")
+    done < <(user_data_paths "$id")
+  done
+
+  echo
+  printf 'Removing from %s:\n' "$DISTRO"
+  for line in "$@"; do
+    IFS=$'\t' read -r id label pkg kind <<<"$line"
+    label=${label%% - *}
+    if [[ $kind == external ]]; then
+      printf '  %-14s %s (external)\n' "$id" "$label"
+    else
+      printf '  %-14s %s\n' "$id" "$label"
+    fi
+  done
+
+  echo
+  echo "Package manager:"
+  printf '  selected packages: %d\n' "${#sim_pkgs[@]}"
+  if (( extra_removed > 0 )); then
+    printf '  additional dependencies/dependents: %d (removed with their files)\n' "$extra_removed"
+  fi
+  printf '  selected package files: %s (%s)\n' "$file_count" "$(human_size "$total_bytes")"
+  printf '  selected config files purged: %s\n' "$conf_count"
+
+  if (( ${#brazo_files[@]} )); then
+    echo
+    printf 'Brazo-created files removed: %d (%s)\n' "${#brazo_files[@]}" "$(human_size "$brazo_bytes")"
+    for p in "${brazo_files[@]}"; do
+      printf '  %s\n' "$p"
+    done
+  fi
+
+  if (( shared_count > 0 )); then
+    echo
+    printf 'Kept: %d file(s) shared with other installed packages\n' "$shared_count"
+    awk -F'\t' 'NR <= 5 { printf "  %s (also owned by %s)\n", $1, $2 }' "$shared_list"
+    if (( shared_count > 5 )); then
+      printf '  ... and %d more\n' "$((shared_count - 5))"
+    fi
+  fi
+
+  if (( ${#user_data[@]} )); then
+    echo
+    echo "Kept: user data"
+    for p in "${user_data[@]}"; do
+      printf '  %s\n' "$p"
+    done
+  fi
+  echo "Kept: other home-directory files are not touched."
+
+  local reply=""
+  read -r -p "Remove these packages and files? [y/N] " reply || true
+  if [[ ! ${reply:-} =~ ^[Yy]$ ]]; then
+    echo "Cancelled."
+    return 0
+  fi
+
+  if (( ${#repo_pkgs[@]} )); then
+    case $DISTRO in
+      debian)
+        DEBIAN_FRONTEND=noninteractive apt-get purge -y --auto-remove -- "${repo_pkgs[@]}"
+        ;;
+      arch)
+        pacman -Rns --noconfirm -- "${repo_pkgs[@]}"
+        ;;
+    esac
+  fi
+
+  for id in "${ext[@]}"; do
+    remove_external "$id"
+  done
+
+  for p in "${brazo_files[@]}"; do
+    if [[ -f $p || -L $p ]]; then
+      rm -f -- "$p"
+    fi
+  done
+
+  for id in "${ids[@]}"; do
+    rm -f -- "$MANIFEST_DIR/$id.list"
+  done
+  rmdir -- "$MANIFEST_DIR" 2>/dev/null || true
+  invalidate_installed_packages
+
+  echo
+  echo "brazo-packages: removal finished"
+  pause "Press Enter to return to the category."
+}
+
+offer_items() {
+  local category=$1 list=$WORKDIR/items
+  local -a selected=()
+  items_for_tui "$category" > "$list"
+  if [[ ! -s $list ]]; then
+    echo "Nothing to $MODE in $category." >&2
+    pause "Press Enter to go back."
+    return 0
+  fi
+  mapfile -t selected < <(
+    fzf --multi --delimiter=$'\t' --with-nth=2 \
+      --prompt="$MODE $category> " --height=70% --reverse \
+      --header='Tab selects - Enter confirms - Esc back' < "$list"
+  )
+  (( ${#selected[@]} )) || return 0
+  if [[ $MODE == remove ]]; then
+    confirm_and_remove "${selected[@]}"
+  else
+    confirm_and_install "${selected[@]}"
+  fi
+  return 0
+}
+
+offer_categories() {
+  local category rows
+  while :; do
+    rows=$(category_rows)
+    if [[ -z $rows ]]; then
+      if [[ $MODE == remove ]]; then
+        echo "Nothing from the catalog is installed." >&2
+      else
+        echo "No catalog entries are available for $DISTRO." >&2
+      fi
+      pause "Press Enter to go back."
+      return 0
+    fi
+    if ! category=$(printf '%s\n' "$rows" | fzf \
+        --delimiter=$'\t' --with-nth=2 \
+        --prompt="$MODE > " --height=40% --reverse \
+        --header='Esc back to menu - Enter opens category'); then
+      return 0
+    fi
+    category=${category%%$'\t'*}
+    offer_items "$category"
+  done
+}
+
+if [[ -n $DUMP_CATEGORY ]]; then
+  dump_items_for "$DUMP_CATEGORY"
+  exit 0
 fi
+
+if [[ ${EUID:-$(id -u)} -ne 0 ]]; then
+  echo "brazo-packages: run as root (or use the Termux wrapper)" >&2
+  exit 1
+fi
+
+if ! command -v fzf >/dev/null 2>&1; then
+  echo "brazo-packages: fzf is required (install it in the guest)" >&2
+  exit 1
+fi
+
+WORKDIR=$(mktemp -d "${TMPDIR:-/tmp}/brazo-packages.XXXXXX")
+
+while :; do
+  if [[ -n $START_MODE ]]; then
+    MODE=$START_MODE
+    START_MODE=""
+    offer_categories
+    continue
+  fi
+
+  if ! choice=$(main_menu); then
+    if confirm_exit; then
+      break
+    fi
+    continue
+  fi
+
+  case $choice in
+    "Install packages")
+      MODE=install
+      offer_categories
+      ;;
+    "Remove packages")
+      MODE=remove
+      offer_categories
+      ;;
+    "Quit")
+      if confirm_exit; then
+        break
+      fi
+      ;;
+  esac
+done
 
 echo "brazo-packages: done"

@@ -170,8 +170,8 @@ After the base install, the package menu runs as root. Use the Termux:Widget
 **Brazo-Packages** shortcut, or a root guest login:
 
 ```bash
-brazo-packages          # install optional apps
-brazo-packages --remove # uninstall from the same catalog
+brazo-packages          # install or remove optional apps
+brazo-packages --remove # open the removal menu directly
 brazo-packages --list   # inspect the catalog and package names
 brazo-settings          # theme and wallpaper picker (also Mod+Shift+s)
 
@@ -183,6 +183,15 @@ The Termux:Widget **Brazo-Settings** shortcut and Awesome’s `Mod+Shift+s` run 
 theme/wallpaper menu as the desktop user. Package installs are deliberately not
 bound to an Awesome key because `sudo` is unreliable in a proot user session;
 the Termux wrapper uses `proot-distro login --user root` instead.
+
+The package menu opens on **Install packages / Remove packages / Quit**. `Esc`
+in the package list returns to the categories, `Esc` in the category list returns
+to the main menu, and `Esc` at the main menu asks before quitting. Removal shows
+the selected packages, the number of files and config files, any dependencies
+that will also go, and the user data that will be kept. It purges package
+configuration and removes the wrappers, desktop entries and vendor repository
+files created by Brazo. Home-directory files are never touched by the
+uninstaller.
 
 It is an fzf category picker, similar in spirit to Omarchy’s Install menu. The
 categories are: system, AI, CLI, services, development, editor, browser, file

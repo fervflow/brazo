@@ -48,6 +48,24 @@ Rules:
 The catalog never contains the lean base packages, so `brazo-packages --remove`
 cannot remove PCManFM, `pavucontrol`, Kitty or Xfce4-terminal by accident.
 
+`brazo-packages` opens with Install/Remove/Quit. `Esc` in the package list
+returns to the category list, `Esc` in the category list returns to the main
+menu, and `Esc` at the main menu asks before quitting. Removal is interactive
+and shows:
+
+- the selected packages and any dependencies apt would remove with them;
+- how many package files and configuration files will be deleted;
+- files shared with other installed packages that will be kept;
+- Brazo-created wrappers, desktop entries and vendor repository files;
+- user data in home directories, which is kept.
+
+Debian removal uses `apt-get purge --auto-remove`, so package files and
+configuration are removed, not just the package entry. External installers clean
+their own files: VS Code removes the `code` package or `/opt` tree plus the
+wrapper and desktop entry; Helium removes `helium-bin` plus its keyring and apt
+source; opencode removes `~/.opencode` and its symlink. User configuration and
+extensions stay in the home directory unless you remove them yourself.
+
 Services are packages only. The guest has no systemd, so start Syncthing manually
 (`syncthing serve`) or from a user service of your own.
 
@@ -228,6 +246,10 @@ category<TAB>id<TAB>label<TAB>description<TAB>debian<TAB>arch<TAB>kind<TAB>hint
   Debian Helium; other external entries print the hint.
 - Use commas for multiple packages, for example
   `zathura,zathura-pdf-poppler`.
+- External installers that write files outside the package manager must record
+  them with `record_brazo_file` under
+  `/usr/local/share/brazo/manifests/<id>.list` and add a cleanup branch in
+  `remove_external`. Otherwise those files survive an uninstall.
 - Add the entry to `tests/run.sh` only if it changes the catalog rules; the
   existing tests check the field count, IDs, categories and repo/external shape.
 
