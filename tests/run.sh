@@ -109,7 +109,7 @@ check "package catalog has eight fields" bash -c \
 check "package catalog ids are unique" bash -c \
   "cut -f2 '$catalog' | grep -v '^#' | sort | uniq -d | grep -q . && exit 1 || exit 0"
 check "package catalog has no Google Chrome" bash -c \
-  "! grep -qiE '(^|\t)(google-chrome|chrome)(\t|\$)' '$catalog'"
+  "! grep -qiE '(^|[[:space:]])(google-chrome|chrome)([[:space:]]|\$)' '$catalog'"
 required_categories=(system ai cli services development editor browser file-manager terminal media documents images)
 missing_categories=()
 for category in "${required_categories[@]}"; do
@@ -156,6 +156,21 @@ env -u DISPLAY HOME="$settings_home" XDG_CONFIG_HOME="$settings_home/.config" \
   bash "$ROOT/payload/guest/slate-settings" --wallpaper "$settings_wall"
 check "slate-settings --wallpaper writes the pointer" grep -qx "$settings_wall" "$settings_home/.config/slate/wallpaper"
 check "slate-settings --wallpaper pins the choice" test -f "$settings_home/.config/slate/wallpaper-pin"
+
+cat > "$fakebin/fzf" <<'EOF'
+#!/bin/bash
+if [[ ! -e $FZF_STATE ]]; then
+  printf 'Wallpaper\n'
+  : > "$FZF_STATE"
+else
+  head -n1
+fi
+EOF
+chmod +x "$fakebin/fzf"
+rm -f "$TMP/fzf-state"
+env -u DISPLAY HOME="$settings_home" XDG_CONFIG_HOME="$settings_home/.config"   PATH="$fakebin:$PATH" SETTINGS_THEME_LOG="$TMP/theme-called"   FZF_STATE="$TMP/fzf-state" SLATE_THEME_ROOT="$ROOT/payload/themes"   bash "$ROOT/payload/guest/slate-settings"
+check "settings wallpaper menu survives missing user dirs" test ! -e "$settings_home/.config/slate/wallpaper-pin"
+check "settings theme menu calls slate-theme" grep -qx 'catppuccin' "$TMP/theme-called"
 
 check_not "Alacritty is not a base Debian package" grep -q 'alacritty' "$ROOT/payload/guest/setup-debian.sh"
 check_not "Alacritty is not a base Arch package" grep -q 'alacritty' "$ROOT/payload/guest/setup-arch.sh"

@@ -57,21 +57,21 @@ theme_pick() {
 
 wallpaper_pick() {
   need_fzf
-  local tmp choice
-  tmp=$(mktemp)
-  trap 'rm -f "$tmp"' RETURN
+  local choice
+  WALLPAPER_TMP=$(mktemp)
+  trap 'rm -f "${WALLPAPER_TMP:-}"' EXIT
 
   {
     printf '__theme__\tUse the current theme wallpaper\n'
     find "$THEME_ROOT" "$CONFIG/themes" \
       -path '*/backgrounds/*' -type f \
-      \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) 2>/dev/null
+      \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) 2>/dev/null || true
     find "$HOME/Pictures/Wallpapers" "$HOME/Pictures" -maxdepth 2 -type f \
-      \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) 2>/dev/null
-  } | awk '!seen[$0]++' > "$tmp"
+      \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) 2>/dev/null || true
+  } | awk '!seen[$0]++' > "$WALLPAPER_TMP"
 
   choice=$(fzf --prompt='Wallpaper> ' --height=60% --reverse \
-    --preview='printf "%s\n" {}' < "$tmp") || return 0
+    --preview='printf "%s\n" {}' < "$WALLPAPER_TMP") || return 0
   [[ -n ${choice:-} ]] || return 0
 
   if [[ ${choice%%$'\t'*} == __theme__ ]]; then
@@ -87,6 +87,8 @@ wallpaper_pick() {
   fi
 
   apply_wallpaper "$choice"
+  rm -f "$WALLPAPER_TMP"
+  WALLPAPER_TMP=""
 }
 
 main() {
