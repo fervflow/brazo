@@ -20,6 +20,7 @@ Termux (Android)
       start-awesome              GPU policy + session
       brazo-theme                palette switcher
       brazo-doctor               read-only checks
+      kitty                      softpipe/GPU wrapper
       code                       VS Code wrapper
     /home/<user>/.config/
       awesome/                   rc.lua, theme.lua, brazo-theme.lua

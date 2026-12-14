@@ -97,7 +97,7 @@ is much heavier.
 
 | App | Debian | Arch ARM | Notes |
 |---|---|---|---|
-| Kitty | base | base | Tabs, images, ligatures, touch scroll. ~88 MB; compile bytecode once for faster cold start. |
+| Kitty | base | base | Tabs, images, ligatures, touch scroll. Brazo wraps it to use softpipe on llvmpipe; KGSL uses the GPU path. |
 | Xfce4-terminal | base | base | VTE fallback; conservative and light. |
 | Alacritty | `alacritty` | `alacritty` | ~39 MB; no tabs or splits. Pair with tmux/zellij. |
 | WezTerm | — | `wezterm` | Built-in multiplexer; Arch only in the catalog. |

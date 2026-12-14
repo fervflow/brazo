@@ -213,6 +213,8 @@ menus without starting the graphical session.
 - Tapping **Brazo** while it is running foregrounds the existing session; it does not start a second proot/X server. Termux:Widget still creates a short-lived terminal tab per tap.
 - `Alt+r` opens rofi. HyperOS reserves `Alt+D` for the keyboard, so `Alt+d`
   may not reach X; both bindings exist.
+- Kitty is installed through a wrapper. In llvmpipe sessions it selects Mesa **softpipe**; Kitty dies with `SIGILL` on llvmpipe under proot. KGSL uses the normal GPU path.
+- **Brazo Settings** is in rofi, so the theme/wallpaper menu no longer needs a manually opened terminal.
 - The Termux:X11 extra-keys bar is hidden by default (`showAdditionalKbd:false`).
   Use `termux-x11-preference showAdditionalKbd:true` to bring it back, or the
   three-finger swipe if your HyperOS gesture settings allow it.

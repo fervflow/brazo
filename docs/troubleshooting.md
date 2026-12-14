@@ -29,6 +29,20 @@ Then restart the session. The accessibility service must also be enabled:
 termux-x11-preference "enableAccessibilityServiceAutomatically:true"
 ```
 
+### Kitty opens and closes immediately
+
+Kitty on Mesa llvmpipe can die with `Illegal instruction` under proot. Brazo
+installs a `kitty` wrapper in `~/.local/bin` and `/usr/local/bin` that forces
+`GALLIUM_DRIVER=softpipe` when the session is not using KGSL. Make sure the
+wrapper is first on `PATH`:
+
+```bash
+type -a kitty
+```
+
+It should show `~/.local/bin/kitty` or `/usr/local/bin/kitty` before
+`/usr/bin/kitty`. KGSL sessions keep the accelerated path.
+
 ### The extra-keys bar is in the way
 
 It is hidden by default. To show or hide it:
