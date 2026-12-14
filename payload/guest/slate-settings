@@ -4,6 +4,7 @@ set -Eeuo pipefail
 
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/slate"
 THEME_ROOT="${SLATE_THEME_ROOT:-/usr/local/share/slate/themes}"
+THEME_BIN="${SLATE_THEME_BIN:-}"
 
 usage() {
   cat <<'EOF'
@@ -23,14 +24,29 @@ need_fzf() {
   command -v fzf >/dev/null 2>&1 || { echo "slate-settings: fzf is required" >&2; exit 1; }
 }
 
+resolve_theme() {
+  [[ -n $THEME_BIN ]] && return 0
+  THEME_BIN=$(command -v slate-theme 2>/dev/null || true)
+  if [[ -z $THEME_BIN ]]; then
+    local candidate
+    for candidate in /usr/local/bin/slate-theme "$HOME/.local/bin/slate-theme"; do
+      if [[ -x $candidate ]]; then
+        THEME_BIN=$candidate
+        return 0
+      fi
+    done
+  fi
+}
+
 need_theme() {
-  command -v slate-theme >/dev/null 2>&1 || { echo "slate-settings: slate-theme is missing" >&2; exit 1; }
+  resolve_theme
+  [[ -x $THEME_BIN ]] || { echo "slate-settings: slate-theme is missing" >&2; exit 1; }
 }
 
 set_theme() {
   local name=$1
   need_theme
-  slate-theme "$name"
+  "$THEME_BIN" "$name"
 }
 
 apply_wallpaper() {
@@ -49,14 +65,15 @@ theme_pick() {
   need_fzf
   need_theme
   local current choice
-  current=$(slate-theme --current 2>/dev/null || echo none)
-  choice=$(slate-theme --list | fzf --prompt="Theme [$current]> " --height=50% --reverse) || return 0
+  current=$("$THEME_BIN" --current 2>/dev/null || echo none)
+  choice=$("$THEME_BIN" --list | fzf --prompt="Theme [$current]> " --height=50% --reverse) || return 0
   [[ -n ${choice:-} ]] || return 0
   set_theme "$choice"
 }
 
 wallpaper_pick() {
   need_fzf
+  need_theme
   local choice
   WALLPAPER_TMP=$(mktemp)
   trap 'rm -f "${WALLPAPER_TMP:-}"' EXIT
@@ -77,7 +94,7 @@ wallpaper_pick() {
   if [[ ${choice%%$'\t'*} == __theme__ ]]; then
     rm -f "$CONFIG/wallpaper-pin"
     local current
-    current=$(slate-theme --current 2>/dev/null || true)
+    current=$("$THEME_BIN" --current 2>/dev/null || true)
     if [[ -n $current && $current != none ]]; then
       set_theme "$current"
     else
