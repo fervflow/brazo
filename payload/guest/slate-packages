@@ -171,7 +171,7 @@ else
   case $DISTRO in
     debian)
       apt-get update
-      DEBIAN_FRONTEND=noninteractive apt-get install -y -- "${pkgs[@]}"
+      DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -- "${pkgs[@]}"
       ;;
     arch)
       pacman -S --needed --noconfirm -- "${pkgs[@]}"
