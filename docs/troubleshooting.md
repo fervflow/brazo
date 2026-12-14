@@ -92,6 +92,27 @@ rm -f ~/.cache/brazo/ArchLinuxARM-aarch64-latest.tar.gz*
 
 ## Session
 
+### `Termux:X11 did not create its socket at :0`
+
+Update Brazo first: the launcher no longer requires a filesystem socket
+(`Termux:X11` may use an abstract socket). Stop any old session, then reopen:
+
+```bash
+bash ~/.shortcuts/Brazo-Stop
+bash ~/.shortcuts/Brazo
+```
+
+If it still fails, read `~/brazo-x11.log`. The launcher stops an old container
+and X server before starting, but a stale Termux:X11 process may need a reboot.
+
+### Tapping Brazo opens another Termux session
+
+Termux:Widget creates a new Termux terminal for every tap. Brazo now detects an
+existing session, brings Termux:X11 forward, and exits; it does not start a
+second proot/X server. The short-lived terminal session is a Termux:Widget
+limitation — close it once if it stays in the notification. Use `Brazo-Stop` to
+end the real session.
+
 ### Black screen / no Awesome
 
 Check `~/brazo-session.log` in the guest and the Termux:X11 log.

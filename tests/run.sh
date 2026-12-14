@@ -215,6 +215,7 @@ check "stop kills the container session" grep -q 'proot-distro kill "$BRAZO_DIST
 check "launcher refuses a duplicate session" grep -q 'session already running' "$ROOT/payload/termux/brazo"
 check "launcher has a startup lock" grep -q 'startup already in progress' "$ROOT/payload/termux/brazo"
 check "launcher stops an old container session" grep -q 'proot-distro kill "$BRAZO_DISTRO"' "$ROOT/payload/termux/brazo"
+check "launcher logs Termux:X11 failures" grep -q 'brazo-x11.log' "$ROOT/payload/termux/brazo"
 check "stop kills Termux:X11 by command line" grep -q 'pkill -f termux-x11' "$ROOT/payload/termux/brazo-stop"
 check "code wrapper template is installed" grep -q 'code-wrapper' "$ROOT/payload/guest/setup-common.sh"
 check "Debian base includes python3" grep -q 'openssh-client python3' "$ROOT/payload/guest/setup-debian.sh"
