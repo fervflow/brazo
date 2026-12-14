@@ -1,5 +1,5 @@
 #!/bin/bash
-# slate guest doctor: read-only checks.
+# brazo guest doctor: read-only checks.
 set -u
 
 fail=0
@@ -53,8 +53,8 @@ if [[ -r $HOME/.config/awesome/rc.lua ]]; then
   fi
 fi
 
-if [[ -r $HOME/.config/slate/theme ]]; then
-  say "theme" "$(cat "$HOME/.config/slate/theme")"
+if [[ -r $HOME/.config/brazo/theme ]]; then
+  say "theme" "$(cat "$HOME/.config/brazo/theme")"
 fi
 
 if [[ -d $HOME/dotfiles ]]; then

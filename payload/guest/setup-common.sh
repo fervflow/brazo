@@ -1,48 +1,67 @@
 #!/bin/bash
 # Common guest files and configuration. Sourced by setup.sh as root.
 
-SLATE_THEME_ROOT=/usr/local/share/slate/themes
-SLATE_LIB="$SLATE_HOME/.local/lib/slate"
-SLATE_BIN="$SLATE_HOME/.local/bin"
-SLATE_CONFIG="$SLATE_HOME/.config"
+BRAZO_THEME_ROOT=/usr/local/share/brazo/themes
+BRAZO_LIB="$BRAZO_HOME/.local/lib/brazo"
+BRAZO_BIN="$BRAZO_HOME/.local/bin"
+BRAZO_CONFIG="$BRAZO_HOME/.config"
 
 backup_if_exists() {
   local path=$1
   [[ -e $path || -L $path ]] || return 0
-  cp -a -- "$path" "$path.slate-backup-$(date +%Y%m%d-%H%M%S)" || true
+  cp -a -- "$path" "$path.brazo-backup-$(date +%Y%m%d-%H%M%S)" || true
 }
 
-backup_if_exists "$SLATE_HOME/.Xresources"
-backup_if_exists "$SLATE_CONFIG/kitty/kitty.conf"
-backup_if_exists "$SLATE_CONFIG/awesome/theme.lua"
-backup_if_exists "$SLATE_CONFIG/awesome/autostart.sh"
-backup_if_exists "$SLATE_CONFIG/picom/picom.conf"
-backup_if_exists "$SLATE_CONFIG/picom/picom-lean.conf"
-backup_if_exists "$SLATE_HOME/.bashrc"
+install_nerd_font() {
+  if fc-list 2>/dev/null | grep -qi 'JetBrainsMono Nerd Font'; then
+    return 0
+  fi
+  local dest=/usr/local/share/fonts/JetBrainsMonoNF zip=/tmp/brazo-JetBrainsMono.zip
+  install -d "$dest"
+  if curl -fL https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip -o "$zip"; then
+    unzip -oq "$zip" -d "$dest" || echo "brazo: could not unpack the Nerd Font" >&2
+    rm -f "$zip"
+    fc-cache -f >/dev/null 2>&1 || true
+  else
+    rm -f "$zip"
+    echo "brazo: could not download JetBrainsMono Nerd Font; the UI will fall back to a system font" >&2
+  fi
+}
 
-install -d -o "$SLATE_USER" -g "$SLATE_USER" \
-  "$SLATE_BIN" "$SLATE_LIB" \
-  "$SLATE_CONFIG/awesome" "$SLATE_CONFIG/kitty" "$SLATE_CONFIG/picom" \
-  "$SLATE_CONFIG/rofi" "$SLATE_CONFIG/slate" \
-  "$SLATE_HOME/Pictures/Wallpapers"
+backup_if_exists "$BRAZO_HOME/.Xresources"
+backup_if_exists "$BRAZO_CONFIG/kitty/kitty.conf"
+backup_if_exists "$BRAZO_CONFIG/awesome/theme.lua"
+backup_if_exists "$BRAZO_CONFIG/awesome/autostart.sh"
+backup_if_exists "$BRAZO_CONFIG/picom/picom.conf"
+backup_if_exists "$BRAZO_CONFIG/picom/picom-lean.conf"
+backup_if_exists "$BRAZO_HOME/.bashrc"
 
-install -d "$SLATE_THEME_ROOT" /usr/local/share/slate /usr/local/bin
-cp -a "$SLATE_PAYLOAD/themes/." "$SLATE_THEME_ROOT/"
-install -m 0644 "$SLATE_PAYLOAD/guest/packages.tsv" /usr/local/share/slate/packages.tsv
+install -d -o "$BRAZO_USER" -g "$BRAZO_USER" \
+  "$BRAZO_BIN" "$BRAZO_LIB" \
+  "$BRAZO_CONFIG/awesome" "$BRAZO_CONFIG/kitty" "$BRAZO_CONFIG/picom" \
+  "$BRAZO_CONFIG/rofi" "$BRAZO_CONFIG/brazo" \
+  "$BRAZO_HOME/Pictures/Wallpapers"
 
-install -m 0755 "$SLATE_PAYLOAD/guest/start-awesome" "$SLATE_BIN/start-awesome"
-install -m 0755 "$SLATE_PAYLOAD/guest/slate-theme" "$SLATE_BIN/slate-theme"
-install -m 0755 "$SLATE_PAYLOAD/guest/slate-theme" /usr/local/bin/slate-theme
-install -m 0755 "$SLATE_PAYLOAD/guest/slate-settings" /usr/local/bin/slate-settings
-install -m 0755 "$SLATE_PAYLOAD/guest/slate-packages" /usr/local/bin/slate-packages
-install -m 0755 "$SLATE_PAYLOAD/guest/slate-doctor" "$SLATE_BIN/slate-doctor"
-install -m 0755 "$SLATE_PAYLOAD/guest/theme-to-awesome.py" "$SLATE_LIB/theme-to-awesome.py"
-install -m 0755 "$SLATE_PAYLOAD/guest/configure-awesome.py" "$SLATE_LIB/configure-awesome.py"
+install_nerd_font
 
-install -m 0644 "$SLATE_PAYLOAD/guest/awesome/theme.lua" "$SLATE_CONFIG/awesome/theme.lua"
-install -m 0755 "$SLATE_PAYLOAD/guest/awesome/autostart.sh" "$SLATE_CONFIG/awesome/autostart.sh"
-install -m 0644 "$SLATE_PAYLOAD/guest/picom.conf" "$SLATE_CONFIG/picom/picom.conf"
-install -m 0644 "$SLATE_PAYLOAD/guest/picom-lean.conf" "$SLATE_CONFIG/picom/picom-lean.conf"
+install -d "$BRAZO_THEME_ROOT" /usr/local/share/brazo /usr/local/bin
+cp -a "$BRAZO_PAYLOAD/themes/." "$BRAZO_THEME_ROOT/"
+install -m 0644 "$BRAZO_PAYLOAD/guest/packages.tsv" /usr/local/share/brazo/packages.tsv
+install -m 0644 "$BRAZO_PAYLOAD/guest/code-wrapper" /usr/local/share/brazo/code-wrapper
+
+install -m 0755 "$BRAZO_PAYLOAD/guest/start-awesome" "$BRAZO_BIN/start-awesome"
+install -m 0755 "$BRAZO_PAYLOAD/guest/brazo-theme" "$BRAZO_BIN/brazo-theme"
+install -m 0755 "$BRAZO_PAYLOAD/guest/brazo-theme" /usr/local/bin/brazo-theme
+install -m 0755 "$BRAZO_PAYLOAD/guest/brazo-settings" /usr/local/bin/brazo-settings
+install -m 0755 "$BRAZO_PAYLOAD/guest/brazo-packages" /usr/local/bin/brazo-packages
+install -m 0755 "$BRAZO_PAYLOAD/guest/brazo-doctor" "$BRAZO_BIN/brazo-doctor"
+install -m 0755 "$BRAZO_PAYLOAD/guest/theme-to-awesome.py" "$BRAZO_LIB/theme-to-awesome.py"
+install -m 0755 "$BRAZO_PAYLOAD/guest/configure-awesome.py" "$BRAZO_LIB/configure-awesome.py"
+
+install -m 0644 "$BRAZO_PAYLOAD/guest/awesome/theme.lua" "$BRAZO_CONFIG/awesome/theme.lua"
+install -m 0755 "$BRAZO_PAYLOAD/guest/awesome/autostart.sh" "$BRAZO_CONFIG/awesome/autostart.sh"
+install -m 0644 "$BRAZO_PAYLOAD/guest/picom.conf" "$BRAZO_CONFIG/picom/picom.conf"
+install -m 0644 "$BRAZO_PAYLOAD/guest/picom-lean.conf" "$BRAZO_CONFIG/picom/picom-lean.conf"
 
 CODE_BIN=""
 if [[ -x /usr/share/code/bin/code ]]; then
@@ -51,14 +70,14 @@ elif [[ -x /opt/VSCode-linux-arm64/bin/code ]]; then
   CODE_BIN=/opt/VSCode-linux-arm64/bin/code
 fi
 if [[ -n $CODE_BIN ]]; then
-  sed "s|@CODE_BIN@|$CODE_BIN|" "$SLATE_PAYLOAD/guest/code-wrapper" > "$SLATE_BIN/code"
-  chmod 0755 "$SLATE_BIN/code"
-  install -d -o "$SLATE_USER" -g "$SLATE_USER" "$SLATE_HOME/.local/share/applications"
-  cat > "$SLATE_HOME/.local/share/applications/code.desktop" <<EOF
+  sed "s|@CODE_BIN@|$CODE_BIN|" "$BRAZO_PAYLOAD/guest/code-wrapper" > "$BRAZO_BIN/code"
+  chmod 0755 "$BRAZO_BIN/code"
+  install -d -o "$BRAZO_USER" -g "$BRAZO_USER" "$BRAZO_HOME/.local/share/applications"
+  cat > "$BRAZO_HOME/.local/share/applications/code.desktop" <<EOF
 [Desktop Entry]
 Name=Visual Studio Code
 Comment=Code Editing. Redefined.
-Exec=$SLATE_BIN/code %F
+Exec=$BRAZO_BIN/code %F
 Icon=vscode
 Type=Application
 Terminal=false
@@ -67,78 +86,89 @@ StartupWMClass=Code
 EOF
 fi
 
-if [[ ! -f $SLATE_CONFIG/awesome/rc.lua ]]; then
+if [[ ! -f $BRAZO_CONFIG/awesome/rc.lua ]]; then
   if [[ -f /etc/xdg/awesome/rc.lua ]]; then
-    install -m 0644 /etc/xdg/awesome/rc.lua "$SLATE_CONFIG/awesome/rc.lua"
+    install -m 0644 /etc/xdg/awesome/rc.lua "$BRAZO_CONFIG/awesome/rc.lua"
   else
-    echo "slate: /etc/xdg/awesome/rc.lua is missing; install the awesome package" >&2
+    echo "brazo: /etc/xdg/awesome/rc.lua is missing; install the awesome package" >&2
     exit 1
   fi
 fi
 
-python3 "$SLATE_LIB/configure-awesome.py" --file "$SLATE_CONFIG/awesome/rc.lua"
+python3 "$BRAZO_LIB/configure-awesome.py" --file "$BRAZO_CONFIG/awesome/rc.lua"
 
-if [[ ! -f $SLATE_HOME/.Xresources ]]; then
-  cat > "$SLATE_HOME/.Xresources" <<EOF
-Xft.dpi: $SLATE_DPI
+if [[ ! -f $BRAZO_HOME/.Xresources ]]; then
+  cat > "$BRAZO_HOME/.Xresources" <<EOF
+Xft.dpi: $BRAZO_DPI
 Xft.antialias: 1
 Xft.hinting: 1
 Xft.hintstyle: hintslight
 Xft.rgba: none
 Xcursor.size: 32
 EOF
-elif ! grep -qi '^Xft\.dpi' "$SLATE_HOME/.Xresources"; then
-  printf '\n! slate\nXft.dpi: %s\n' "$SLATE_DPI" >> "$SLATE_HOME/.Xresources"
+elif ! grep -qi '^Xft\.dpi' "$BRAZO_HOME/.Xresources"; then
+  printf '\n! brazo\nXft.dpi: %s\n' "$BRAZO_DPI" >> "$BRAZO_HOME/.Xresources"
 fi
 
-if [[ ! -f $SLATE_CONFIG/kitty/kitty.conf ]]; then
-  : > "$SLATE_CONFIG/kitty/kitty.conf"
+if [[ ! -f $BRAZO_CONFIG/kitty/kitty.conf ]]; then
+  : > "$BRAZO_CONFIG/kitty/kitty.conf"
 fi
-if ! grep -Fq 'include ~/.config/kitty/slate-theme.conf' "$SLATE_CONFIG/kitty/kitty.conf"; then
-  cat >> "$SLATE_CONFIG/kitty/kitty.conf" <<'EOF'
+if ! grep -Fq 'include ~/.config/kitty/brazo-theme.conf' "$BRAZO_CONFIG/kitty/kitty.conf"; then
+  cat >> "$BRAZO_CONFIG/kitty/kitty.conf" <<'EOF'
 
-# >>> slate theme >>>
-include ~/.config/kitty/slate-theme.conf
-# <<< slate theme <<<
+# >>> brazo theme >>>
+include ~/.config/kitty/brazo-theme.conf
+# <<< brazo theme <<<
 EOF
 fi
 
-if [[ ! -f $SLATE_CONFIG/rofi/config.rasi ]]; then
-  printf '@theme "slate"\n' > "$SLATE_CONFIG/rofi/config.rasi"
-fi
+cat > "$BRAZO_CONFIG/rofi/config.rasi" <<'EOF'
+@theme "brazo"
 
-cat > "$SLATE_CONFIG/slate/session.env" <<EOF
-# Generated by slate; edit freely.
-SLATE_GPU_MODE=$SLATE_GPU_MODE
+modi: "drun,run,window,ssh";
+terminal: "kitty";
+ssh-client: "ssh";
+show-icons: true;
+drun-display-format: "{name}";
+display-drun: "Apps";
+display-run: "Run";
+display-window: "Windows";
+display-ssh: "SSH";
+font: "JetBrainsMono Nerd Font 12";
 EOF
 
-if ! grep -Fq '# >>> slate path >>>' "$SLATE_HOME/.bashrc" 2>/dev/null; then
-  cat >> "$SLATE_HOME/.bashrc" <<'EOF'
+cat > "$BRAZO_CONFIG/brazo/session.env" <<EOF
+# Generated by brazo; edit freely.
+BRAZO_GPU_MODE=$BRAZO_GPU_MODE
+EOF
 
-# >>> slate path >>>
+if ! grep -Fq '# >>> brazo path >>>' "$BRAZO_HOME/.bashrc" 2>/dev/null; then
+  cat >> "$BRAZO_HOME/.bashrc" <<'EOF'
+
+# >>> brazo path >>>
 case ":$PATH:" in
   *":$HOME/.local/bin:"*) ;;
   *) export PATH="$HOME/.local/bin:$PATH" ;;
 esac
-# <<< slate path <<<
+# <<< brazo path <<<
 EOF
 fi
 
-if ! grep -Fq 'slate-theme.conf' "$SLATE_CONFIG/kitty/kitty.conf"; then
-  echo "slate: kitty include missing" >&2
+if ! grep -Fq 'brazo-theme.conf' "$BRAZO_CONFIG/kitty/kitty.conf"; then
+  echo "brazo: kitty include missing" >&2
 fi
 
 # Generate the initial palette and wallpaper pointer.
-python3 "$SLATE_LIB/theme-to-awesome.py" \
-  --theme-dir "$SLATE_THEME_ROOT" \
+python3 "$BRAZO_LIB/theme-to-awesome.py" \
+  --theme-dir "$BRAZO_THEME_ROOT" \
   --name catppuccin \
-  --home "$SLATE_HOME"
+  --home "$BRAZO_HOME"
 
-if HOME="$SLATE_HOME" awesome -c "$SLATE_CONFIG/awesome/rc.lua" -k; then
-  echo "slate: Awesome config validates"
+if HOME="$BRAZO_HOME" awesome -c "$BRAZO_CONFIG/awesome/rc.lua" -k; then
+  echo "brazo: Awesome config validates"
 else
-  echo "slate: Awesome config did not validate; inspect $SLATE_CONFIG/awesome/rc.lua" >&2
+  echo "brazo: Awesome config did not validate; inspect $BRAZO_CONFIG/awesome/rc.lua" >&2
 fi
 
-chown -R "$SLATE_USER:$SLATE_USER" \
-  "$SLATE_HOME/.local" "$SLATE_HOME/.config" "$SLATE_HOME/.Xresources" "$SLATE_HOME/.bashrc" "$SLATE_HOME/Pictures"
+chown -R "$BRAZO_USER:$BRAZO_USER" \
+  "$BRAZO_HOME/.local" "$BRAZO_HOME/.config" "$BRAZO_HOME/.Xresources" "$BRAZO_HOME/.bashrc" "$BRAZO_HOME/Pictures"

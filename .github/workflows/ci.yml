@@ -14,12 +14,13 @@ jobs:
       - name: Shell syntax
         run: |
           find . -path ./.git -prune -o -type f \
-            \( -name '*.sh' -o -name 'install.sh' -o -name 'slate' -o -name 'slate-*' \
+            \( -name '*.sh' -o -name 'install.sh' -o -name 'brazo' -o -name 'brazo-*' \
                -o -name 'start-awesome' -o -name 'setup-*' \) -print0 \
             | xargs -0 -r -n1 bash -n
       - name: Shellcheck
         run: |
           shellcheck -S error install.sh lib/*.sh payload/termux/* payload/guest/*.sh \
-            payload/guest/slate-theme payload/guest/slate-doctor payload/guest/start-awesome
+            payload/guest/brazo-packages payload/guest/brazo-settings payload/guest/brazo-theme \
+            payload/guest/brazo-doctor payload/guest/start-awesome payload/guest/code-wrapper
       - name: Tests
         run: ./tests/run.sh

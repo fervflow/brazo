@@ -1,33 +1,33 @@
 #!/bin/bash
-# slate guest setup, run as root inside the proot container.
+# brazo guest setup, run as root inside the proot container.
 set -Eeuo pipefail
 
-: "${SLATE_USER:?SLATE_USER is required}"
-: "${SLATE_DISTRO:?SLATE_DISTRO is required}"
-: "${SLATE_PROFILE:=dev}"
-: "${SLATE_RESOLUTION:=1920x1200}"
-: "${SLATE_DPI:=120}"
-: "${SLATE_GPU_MODE:=auto}"
-: "${SLATE_WITH_DEV:=1}"
+: "${BRAZO_USER:?BRAZO_USER is required}"
+: "${BRAZO_DISTRO:?BRAZO_DISTRO is required}"
+: "${BRAZO_PROFILE:=dev}"
+: "${BRAZO_RESOLUTION:=1920x1200}"
+: "${BRAZO_DPI:=120}"
+: "${BRAZO_GPU_MODE:=auto}"
+: "${BRAZO_WITH_DEV:=1}"
 
-export SLATE_USER SLATE_DISTRO SLATE_PROFILE SLATE_RESOLUTION SLATE_DPI SLATE_GPU_MODE SLATE_WITH_DEV
-export SLATE_PAYLOAD=/tmp/slate-payload
-export SLATE_HOME="/home/$SLATE_USER"
+export BRAZO_USER BRAZO_DISTRO BRAZO_PROFILE BRAZO_RESOLUTION BRAZO_DPI BRAZO_GPU_MODE BRAZO_WITH_DEV
+export BRAZO_PAYLOAD=/tmp/brazo-payload
+export BRAZO_HOME="/home/$BRAZO_USER"
 
-if [[ ! -d $SLATE_PAYLOAD/guest || ! -d $SLATE_PAYLOAD/themes ]]; then
-  echo "slate: payload not found at $SLATE_PAYLOAD" >&2
+if [[ ! -d $BRAZO_PAYLOAD/guest || ! -d $BRAZO_PAYLOAD/themes ]]; then
+  echo "brazo: payload not found at $BRAZO_PAYLOAD" >&2
   exit 1
 fi
 
-case $SLATE_DISTRO in
+case $BRAZO_DISTRO in
   debian) # shellcheck source=setup-debian.sh
-    source "$SLATE_PAYLOAD/guest/setup-debian.sh" ;;
+    source "$BRAZO_PAYLOAD/guest/setup-debian.sh" ;;
   arch) # shellcheck source=setup-arch.sh
-    source "$SLATE_PAYLOAD/guest/setup-arch.sh" ;;
-  *) echo "slate: unsupported distro $SLATE_DISTRO" >&2; exit 1 ;;
+    source "$BRAZO_PAYLOAD/guest/setup-arch.sh" ;;
+  *) echo "brazo: unsupported distro $BRAZO_DISTRO" >&2; exit 1 ;;
 esac
 
 # shellcheck source=setup-common.sh
-source "$SLATE_PAYLOAD/guest/setup-common.sh"
+source "$BRAZO_PAYLOAD/guest/setup-common.sh"
 
-echo "slate: guest setup complete"
+echo "brazo: guest setup complete"

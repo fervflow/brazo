@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Non-device tests for slate. They use a temporary HOME and never touch the
+# Non-device tests for brazo. They use a temporary HOME and never touch the
 # real configuration or the tablet.
 set -Eeuo pipefail
 
@@ -41,9 +41,9 @@ check_not() {
 while IFS= read -r -d '' file; do
   check "bash -n ${file#"$ROOT"/}" bash -n "$file"
 done < <(find "$ROOT" -path "$ROOT/.git" -prune -o -type f \
-  \( -name '*.sh' -o -name 'slate' -o -name 'slate-safe' -o -name 'slate-stop' \
-     -o -name 'start-awesome' -o -name 'slate-theme' -o -name 'slate-doctor' \
-     -o -name 'slate-settings' -o -name 'slate-packages' \
+  \( -name '*.sh' -o -name 'brazo' -o -name 'brazo-safe' -o -name 'brazo-stop' \
+     -o -name 'start-awesome' -o -name 'brazo-theme' -o -name 'brazo-doctor' \
+     -o -name 'brazo-settings' -o -name 'brazo-packages' -o -name 'code-wrapper' \
      -o -name 'autostart.sh' -o -name 'setup-*' -o -name 'dev.sh' \) -print0)
 
 # --- python syntax ----------------------------------------------------------
@@ -61,44 +61,53 @@ check "theme list has six themes" bash -c \
 
 python3 "$ROOT/payload/guest/theme-to-awesome.py" \
   --theme-dir "$ROOT/payload/themes" --name catppuccin --home "$theme_home" >/dev/null
-check "catppuccin lua generated" test -f "$theme_home/.config/awesome/slate-theme.lua"
-check "catppuccin lua contains background" grep -q 'background = "#1e1e2e"' "$theme_home/.config/awesome/slate-theme.lua"
-check "catppuccin kitty generated" grep -q '^background #1e1e2e$' "$theme_home/.config/kitty/slate-theme.conf"
-check "catppuccin rofi generated" grep -q '#1e1e2e' "$theme_home/.config/rofi/slate.rasi"
+check "catppuccin lua generated" test -f "$theme_home/.config/awesome/brazo-theme.lua"
+check "catppuccin lua contains background" grep -q 'background = "#1e1e2e"' "$theme_home/.config/awesome/brazo-theme.lua"
+check "catppuccin kitty generated" grep -q '^background #1e1e2e$' "$theme_home/.config/kitty/brazo-theme.conf"
+check "catppuccin rofi generated" grep -q '#1e1e2e' "$theme_home/.config/rofi/brazo.rasi"
+check "catppuccin gtk3 colors generated" grep -q '^@define-color theme_bg_color #1e1e2e;$' "$theme_home/.config/gtk-3.0/brazo-colors.css"
+check "catppuccin gtk3 import added" grep -q '@import url("brazo-colors.css");' "$theme_home/.config/gtk-3.0/gtk.css"
+check "catppuccin gtk4 colors generated" grep -q '^@define-color theme_bg_color #1e1e2e;$' "$theme_home/.config/gtk-4.0/brazo-colors.css"
+check "catppuccin gtk dark preference" grep -q '^gtk-application-prefer-dark-theme=1$' "$theme_home/.config/gtk-3.0/settings.ini"
+python3 "$ROOT/payload/guest/theme-to-awesome.py" \
+  --theme-dir "$ROOT/payload/themes" --name catppuccin --home "$theme_home" >/dev/null
+check "gtk import is idempotent" test "$(grep -c '@import url("brazo-colors.css");' "$theme_home/.config/gtk-3.0/gtk.css")" = 1
+check "gtk dark key is idempotent" test "$(grep -c '^gtk-application-prefer-dark-theme=' "$theme_home/.config/gtk-3.0/settings.ini")" = 1
 
 python3 "$ROOT/payload/guest/theme-to-awesome.py" \
   --theme-dir "$ROOT/payload/themes" --name daybreak --home "$theme_home" >/dev/null
-check "daybreak named-ANSI palette maps" grep -q 'color1' "$theme_home/.config/awesome/slate-theme.lua"
-check "daybreak background" grep -q 'background = "#faf1e7"' "$theme_home/.config/awesome/slate-theme.lua"
-check "daybreak solid background file" grep -qx '#faf1e7' "$theme_home/.config/slate/background"
-check "daybreak wallpaper selected" grep -q '1-sunrise-mountains.png' "$theme_home/.config/slate/wallpaper"
+check "daybreak named-ANSI palette maps" grep -q 'color1' "$theme_home/.config/awesome/brazo-theme.lua"
+check "daybreak background" grep -q 'background = "#faf1e7"' "$theme_home/.config/awesome/brazo-theme.lua"
+check "daybreak solid background file" grep -qx '#faf1e7' "$theme_home/.config/brazo/background"
+check "daybreak wallpaper selected" grep -q '1-sunrise-mountains.png' "$theme_home/.config/brazo/wallpaper"
+check "daybreak gtk light preference" grep -q '^gtk-application-prefer-dark-theme=0$' "$theme_home/.config/gtk-3.0/settings.ini"
 
 python3 "$ROOT/payload/guest/theme-to-awesome.py" \
   --theme-dir "$ROOT/payload/themes" --name nightfall --home "$theme_home" >/dev/null
-check "nightfall background" grep -q 'background = "#1c1a2a"' "$theme_home/.config/awesome/slate-theme.lua"
-check "nightfall named-ANSI palette maps" grep -q 'color15 = "#fffdf9"' "$theme_home/.config/awesome/slate-theme.lua"
+check "nightfall background" grep -q 'background = "#1c1a2a"' "$theme_home/.config/awesome/brazo-theme.lua"
+check "nightfall named-ANSI palette maps" grep -q 'color15 = "#fffdf9"' "$theme_home/.config/awesome/brazo-theme.lua"
 
-# --- slate-theme CLI and pinned wallpaper --------------------------------
+# --- brazo-theme CLI and pinned wallpaper --------------------------------
 
 theme_cli="$TMP/theme-cli"
 mkdir -p "$theme_cli"
 run_theme_cli() {
   env HOME="$theme_cli" XDG_CONFIG_HOME="$theme_cli/.config" \
-    SLATE_THEME_ROOT="$ROOT/payload/themes" \
-    SLATE_THEME_GENERATOR="$ROOT/payload/guest/theme-to-awesome.py" \
-    SLATE_THEME_NO_RELOAD=1 \
-    bash "$ROOT/payload/guest/slate-theme" "$@"
+    BRAZO_THEME_ROOT="$ROOT/payload/themes" \
+    BRAZO_THEME_GENERATOR="$ROOT/payload/guest/theme-to-awesome.py" \
+    BRAZO_THEME_NO_RELOAD=1 \
+    bash "$ROOT/payload/guest/brazo-theme" "$@"
 }
 run_theme_cli catppuccin >/dev/null
-check "slate-theme reports current theme" test "$(run_theme_cli --current)" = catppuccin
-check "slate-theme lists six themes" test "$(run_theme_cli --list | wc -l)" = 6
+check "brazo-theme reports current theme" test "$(run_theme_cli --current)" = catppuccin
+check "brazo-theme lists six themes" test "$(run_theme_cli --list | wc -l)" = 6
 
 printf 'custom wallpaper\n' > "$theme_cli/custom.png"
-mkdir -p "$theme_cli/.config/slate"
-printf '%s\n' "$theme_cli/custom.png" > "$theme_cli/.config/slate/wallpaper"
-: > "$theme_cli/.config/slate/wallpaper-pin"
+mkdir -p "$theme_cli/.config/brazo"
+printf '%s\n' "$theme_cli/custom.png" > "$theme_cli/.config/brazo/wallpaper"
+: > "$theme_cli/.config/brazo/wallpaper-pin"
 run_theme_cli daybreak >/dev/null
-check "pinned wallpaper survives a theme switch" grep -qx "$theme_cli/custom.png" "$theme_cli/.config/slate/wallpaper"
+check "pinned wallpaper survives a theme switch" grep -qx "$theme_cli/custom.png" "$theme_cli/.config/brazo/wallpaper"
 check "theme switch still changes the theme" test "$(run_theme_cli --current)" = daybreak
 
 # --- optional package catalog ---------------------------------------------
@@ -125,18 +134,18 @@ check "package catalog kinds are valid" bash -c \
 check "package catalog ids and labels are nonempty" bash -c \
   "awk -F'\t' '!/^#/ && (\$2 == \"\" || \$3 == \"\") { exit 1 }' '$catalog'"
 
-SLATE_CATALOG="$catalog" bash "$ROOT/payload/guest/slate-packages" --list > "$TMP/packages-list"
+BRAZO_CATALOG="$catalog" bash "$ROOT/payload/guest/brazo-packages" --list > "$TMP/packages-list"
 check "package list prints system category" grep -q '^system' "$TMP/packages-list"
 check "package list marks external entries" grep -q 'external' "$TMP/packages-list"
-SLATE_CATALOG="$catalog" bash "$ROOT/payload/guest/slate-packages" --dump editor > "$TMP/editor-rows"
+BRAZO_CATALOG="$catalog" bash "$ROOT/payload/guest/brazo-packages" --dump editor > "$TMP/editor-rows"
 check "package menu rows are tab-separated" bash -c   "awk -F'\t' 'NF != 3 { exit 1 }' '$TMP/editor-rows'"
 check "package menu marks external rows" grep -q 'VS Code \[external\]' "$TMP/editor-rows"
-check "slate-settings has help" bash "$ROOT/payload/guest/slate-settings" --help >/dev/null
+check "brazo-settings has help" bash "$ROOT/payload/guest/brazo-settings" --help >/dev/null
 
 settings_home="$TMP/settings-home"
 fakebin="$TMP/fakebin"
 mkdir -p "$settings_home" "$fakebin"
-cat > "$fakebin/slate-theme" <<'EOF'
+cat > "$fakebin/brazo-theme" <<'EOF'
 #!/bin/bash
 if [[ ${1:-} == --current ]]; then
   echo catppuccin
@@ -144,18 +153,18 @@ if [[ ${1:-} == --current ]]; then
 fi
 printf '%s\n' "$*" > "$SETTINGS_THEME_LOG"
 EOF
-chmod +x "$fakebin/slate-theme"
+chmod +x "$fakebin/brazo-theme"
 settings_wall="$settings_home/wall.png"
 printf 'image\n' > "$settings_wall"
 env -u DISPLAY HOME="$settings_home" XDG_CONFIG_HOME="$settings_home/.config" \
   PATH="$fakebin:$PATH" SETTINGS_THEME_LOG="$TMP/theme-called" \
-  bash "$ROOT/payload/guest/slate-settings" --theme everforest
-check "slate-settings --theme calls slate-theme" grep -qx 'everforest' "$TMP/theme-called"
+  bash "$ROOT/payload/guest/brazo-settings" --theme everforest
+check "brazo-settings --theme calls brazo-theme" grep -qx 'everforest' "$TMP/theme-called"
 env -u DISPLAY HOME="$settings_home" XDG_CONFIG_HOME="$settings_home/.config" \
   PATH="$fakebin:$PATH" SETTINGS_THEME_LOG="$TMP/theme-called" \
-  bash "$ROOT/payload/guest/slate-settings" --wallpaper "$settings_wall"
-check "slate-settings --wallpaper writes the pointer" grep -qx "$settings_wall" "$settings_home/.config/slate/wallpaper"
-check "slate-settings --wallpaper pins the choice" test -f "$settings_home/.config/slate/wallpaper-pin"
+  bash "$ROOT/payload/guest/brazo-settings" --wallpaper "$settings_wall"
+check "brazo-settings --wallpaper writes the pointer" grep -qx "$settings_wall" "$settings_home/.config/brazo/wallpaper"
+check "brazo-settings --wallpaper pins the choice" test -f "$settings_home/.config/brazo/wallpaper-pin"
 
 cat > "$fakebin/fzf" <<'EOF'
 #!/bin/bash
@@ -168,15 +177,24 @@ fi
 EOF
 chmod +x "$fakebin/fzf"
 rm -f "$TMP/fzf-state"
-env -u DISPLAY HOME="$settings_home" XDG_CONFIG_HOME="$settings_home/.config"   PATH="$fakebin:$PATH" SETTINGS_THEME_LOG="$TMP/theme-called"   FZF_STATE="$TMP/fzf-state" SLATE_THEME_ROOT="$ROOT/payload/themes"   bash "$ROOT/payload/guest/slate-settings"
-check "settings wallpaper menu survives missing user dirs" test ! -e "$settings_home/.config/slate/wallpaper-pin"
-check "settings theme menu calls slate-theme" grep -qx 'catppuccin' "$TMP/theme-called"
+env -u DISPLAY HOME="$settings_home" XDG_CONFIG_HOME="$settings_home/.config"   PATH="$fakebin:$PATH" SETTINGS_THEME_LOG="$TMP/theme-called"   FZF_STATE="$TMP/fzf-state" BRAZO_THEME_ROOT="$ROOT/payload/themes"   bash "$ROOT/payload/guest/brazo-settings"
+check "settings wallpaper menu survives missing user dirs" test ! -e "$settings_home/.config/brazo/wallpaper-pin"
+check "settings theme menu calls brazo-theme" grep -qx 'catppuccin' "$TMP/theme-called"
 
 check_not "Alacritty is not a base Debian package" grep -q 'alacritty' "$ROOT/payload/guest/setup-debian.sh"
 check_not "Alacritty is not a base Arch package" grep -q 'alacritty' "$ROOT/payload/guest/setup-arch.sh"
 check_not "Neovim is not a base Debian package" grep -q 'neovim' "$ROOT/payload/guest/setup-debian.sh"
 check_not "Neovim is not a base Arch package" grep -q 'neovim' "$ROOT/payload/guest/setup-arch.sh"
 check "Kitty and Xfce4-terminal are the base terminals" grep -q 'kitty xfce4-terminal' "$ROOT/payload/guest/setup-debian.sh"
+check "safe mode selects Xfce4-terminal" grep -q 'BRAZO_TERMINAL=xfce4-terminal' "$ROOT/payload/guest/start-awesome"
+check "rofi has run/window/ssh modes" grep -q 'modi: "drun,run,window,ssh"' "$ROOT/payload/guest/setup-common.sh"
+check "Nerd Font is installed" grep -q 'install_nerd_font' "$ROOT/payload/guest/setup-common.sh"
+check "Arch installs the Nerd Font package" grep -q 'ttf-jetbrains-mono-nerd' "$ROOT/payload/guest/setup-arch.sh"
+check "proot-distro version comes from help" grep -q 'proot-distro help' "$ROOT/lib/detect.sh"
+check "package menu installs Helium on Debian" grep -q 'helium-bin$' "$ROOT/payload/guest/brazo-packages"
+check "package menu installs VS Code" grep -q 'code_arm64.deb' "$ROOT/payload/guest/brazo-packages"
+check "Termux package wrapper passes the guest user" grep -q 'BRAZO_USER=' "$ROOT/payload/termux/brazo-packages"
+check "code wrapper template is installed" grep -q 'code-wrapper' "$ROOT/payload/guest/setup-common.sh"
 check "Debian base includes python3" grep -q 'openssh-client python3' "$ROOT/payload/guest/setup-debian.sh"
 check "Arch base includes python" grep -q 'openssh python' "$ROOT/payload/guest/setup-arch.sh"
 
@@ -197,20 +215,23 @@ EOF
 
 python3 "$ROOT/payload/guest/configure-awesome.py" --file "$rc" >/dev/null
 check "awesome theme include" grep -q 'get_configuration_dir() .. "theme.lua"' "$rc"
-check "awesome terminal" grep -q '^terminal = "kitty"$' "$rc"
+check "awesome terminal" grep -q 'terminal = os.getenv("BRAZO_TERMINAL") or "kitty"' "$rc"
 check "awesome dpi helper" grep -q 'local dpi = require' "$rc"
 check "awesome wibar height" grep -q 'height = dpi(36)' "$rc"
 check "awesome titlebar size" grep -q 'awful.titlebar(c, { size = dpi(36) })' "$rc"
-check "awesome key block" grep -q 'slate keybindings' "$rc"
+check "awesome key block" grep -q 'brazo keybindings' "$rc"
 check "awesome file manager binding" grep -q 'awful.spawn("pcmanfm")' "$rc"
-check "awesome settings binding" grep -q 'slate-settings' "$rc"
-check_not "awesome does not bind a broken sudo package menu" grep -q 'sudo slate-packages' "$rc"
-check "awesome autostart block" grep -q 'slate autostart' "$rc"
+check "awesome safe terminal binding" grep -q 'awful.spawn("xfce4-terminal")' "$rc"
+check "awesome run mode" grep -q 'rofi -show run' "$rc"
+check "awesome window mode" grep -q 'rofi -show window' "$rc"
+check "awesome settings binding" grep -q 'brazo-settings' "$rc"
+check_not "awesome does not bind a broken sudo package menu" grep -q 'sudo brazo-packages' "$rc"
+check "awesome autostart block" grep -q 'brazo autostart' "$rc"
 
 cp "$rc" "$TMP/rc.after1"
 python3 "$ROOT/payload/guest/configure-awesome.py" --file "$rc" >/dev/null
 check "awesome patcher is idempotent" cmp -s "$rc" "$TMP/rc.after1"
-check "awesome key block appears once" test "$(grep -c 'slate keybindings' "$rc")" = 2
+check "awesome key block appears once" test "$(grep -c 'brazo keybindings' "$rc")" = 2
 
 rc_old="$TMP/rc-old.lua"
 cat > "$rc_old" <<'EOF'
@@ -220,12 +241,12 @@ local beautiful = require("beautiful")
 beautiful.init(gears.filesystem.get_themes_dir() .. "theme.lua")
 terminal = "xterm"
 root.keys(globalkeys)
--- >>> slate keybindings >>>
+-- >>> brazo keybindings >>>
 globalkeys = gears.table.join(globalkeys,
     awful.key({ modkey }, "e", function() awful.spawn("code") end,
               { description = "VS Code", group = "launcher" })
 )
--- <<< slate keybindings <<<
+-- <<< brazo keybindings <<<
 EOF
 python3 "$ROOT/payload/guest/configure-awesome.py" --file "$rc_old" >/dev/null
 check_not "awesome old editor binding is replaced" grep -q 'awful.spawn("code")' "$rc_old"
@@ -233,13 +254,13 @@ check "awesome old block gains file manager" grep -q 'awful.spawn("pcmanfm")' "$
 
 # --- dry-run plan -----------------------------------------------------------
 check "help exits successfully" bash -c "cd '$ROOT' && ./install.sh --help >/dev/null"
-check "version prints" bash -c "cd '$ROOT' && ./install.sh --version | grep -qx 'slate 0.1.0'"
+check "version prints" bash -c "cd '$ROOT' && ./install.sh --version | grep -qx 'brazo 0.1.0'"
 
-# The host is not an Android tablet; SLATE_TEST_MODE bypasses the hardware
+# The host is not an Android tablet; BRAZO_TEST_MODE bypasses the hardware
 # checks, and skip flags keep the dry run read-only.
 (
   cd "$ROOT"
-  SLATE_TEST_MODE=1 ./install.sh \
+  BRAZO_TEST_MODE=1 ./install.sh \
     --dry-run --distro debian --name debian --user dev \
     --skip-termux --skip-android --no-dotfiles --no-dev
 ) >"$TMP/dryrun.log" 2>&1
@@ -247,7 +268,7 @@ check "dry-run exits successfully" test $? -eq 0
 check "dry-run prints a plan" grep -q '\[plan\]' "$TMP/dryrun.log"
 check "dev is the default profile" grep -q '^profile:      dev$' "$TMP/dryrun.log"
 check "dotfiles default branch is master" grep -q '^dotfiles ref: master$' "$TMP/dryrun.log"
-check "dry-run does not write a real config" test ! -e "$HOME/.config/slate/config"
+check "dry-run does not write a real config" test ! -e "$HOME/.config/brazo/config"
 
 if ( cd "$ROOT" && ./install.sh --dry-run --distro debian --name debian \
       --profile lean --skip-termux --skip-android --no-dotfiles >/dev/null 2>&1 ); then
@@ -255,6 +276,15 @@ if ( cd "$ROOT" && ./install.sh --dry-run --distro debian --name debian \
   fail=$((fail + 1))
 else
   printf 'ok   user is required\n'
+  pass=$((pass + 1))
+fi
+
+if ( cd "$ROOT" && ./install.sh --dry-run --profile full --user dev \
+      --skip-termux --skip-android --no-dotfiles --no-dev >/dev/null 2>&1 ); then
+  printf 'FAIL full profile was removed\n' >&2
+  fail=$((fail + 1))
+else
+  printf 'ok   full profile is gone\n'
   pass=$((pass + 1))
 fi
 

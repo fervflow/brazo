@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 #
-# Shared helpers for the slate installer.
+# Shared helpers for the brazo installer.
 
 if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
   C_RESET=$'\033[0m'
@@ -88,11 +88,11 @@ ask() {
 timestamp() { date +%Y%m%d-%H%M%S; }
 
 state_dir() {
-  printf '%s' "${SLATE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/slate}"
+  printf '%s' "${BRAZO_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/brazo}"
 }
 
 cache_dir() {
-  printf '%s' "${SLATE_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/slate}"
+  printf '%s' "${BRAZO_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/brazo}"
 }
 
 ensure_state() {

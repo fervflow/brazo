@@ -1,0 +1,12 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Theme/wallpaper picker inside the guest, as the desktop user.
+set -Eeuo pipefail
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/brazo/config"
+if [[ -r $CONFIG ]]; then . "$CONFIG"; fi
+BRAZO_DISTRO="${BRAZO_DISTRO:-}"
+[[ -n $BRAZO_DISTRO ]] || { echo "brazo: run install.sh first (no container configured)" >&2; exit 1; }
+BRAZO_USER="${BRAZO_USER:-}"
+BRAZO_DISPLAY="${BRAZO_DISPLAY:-:0}"
+[[ -n $BRAZO_USER ]] || { echo "brazo: run install.sh first (no guest user configured)" >&2; exit 1; }
+exec proot-distro login "$BRAZO_DISTRO" --user "$BRAZO_USER" --shared-tmp -- \
+  env DISPLAY="$BRAZO_DISPLAY" /usr/local/bin/brazo-settings "$@"

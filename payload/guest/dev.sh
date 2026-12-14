@@ -1,12 +1,12 @@
 #!/bin/bash
-# slate dev toolchain, run as the desktop user (not root).
+# brazo dev toolchain, run as the desktop user (not root).
 set -u
 
 WARN=0
-warn() { printf 'slate dev: WARN %s\n' "$*" >&2; WARN=$((WARN + 1)); }
+warn() { printf 'brazo dev: WARN %s\n' "$*" >&2; WARN=$((WARN + 1)); }
 
-if [[ ${SLATE_PROFILE:-dev} == lean ]]; then
-  echo "slate dev: lean profile; skipping developer toolchains"
+if [[ ${BRAZO_PROFILE:-dev} == lean ]]; then
+  echo "brazo dev: lean profile; skipping developer toolchains"
   exit 0
 fi
 
@@ -14,7 +14,7 @@ export PATH="$HOME/.local/bin:$PATH"
 export UV_LINK_MODE=copy
 
 if ! command -v mise >/dev/null 2>&1; then
-  echo "slate dev: installing mise"
+  echo "brazo dev: installing mise"
   if ! curl -fsSL https://mise.run | sh; then
     warn "mise install failed"
   fi
@@ -48,12 +48,12 @@ else
 fi
 
 if ! command -v opencode >/dev/null 2>&1; then
-  echo "slate dev: installing opencode"
+  echo "brazo dev: installing opencode"
   curl -fsSL https://opencode.ai/v2/install | bash >/dev/null 2>&1 || warn "opencode install failed"
 fi
 if [[ -x $HOME/.opencode/bin/opencode ]]; then
   ln -sf "$HOME/.opencode/bin/opencode" "$HOME/.local/bin/opencode"
 fi
 
-echo "slate dev: done ($WARN warning(s))"
+echo "brazo dev: done ($WARN warning(s))"
 exit 0

@@ -1,35 +1,35 @@
 #!/bin/bash
-# slate-settings: theme and wallpaper picker (user session, no root).
+# brazo-settings: theme and wallpaper picker (user session, no root).
 set -Eeuo pipefail
 
-CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/slate"
-THEME_ROOT="${SLATE_THEME_ROOT:-/usr/local/share/slate/themes}"
-THEME_BIN="${SLATE_THEME_BIN:-}"
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/brazo"
+THEME_ROOT="${BRAZO_THEME_ROOT:-/usr/local/share/brazo/themes}"
+THEME_BIN="${BRAZO_THEME_BIN:-}"
 
 usage() {
   cat <<'EOF'
-Usage: slate-settings [--theme NAME] [--wallpaper FILE]
+Usage: brazo-settings [--theme NAME] [--wallpaper FILE]
 
 With no arguments, opens a small fzf menu:
   Theme      switch the generated Awesome/kitty/rofi palette
   Wallpaper  pick a theme background, ~/Pictures/Wallpapers or ~/Pictures
 
 Choosing a wallpaper pins it across theme changes. Picking "Use the current
-theme wallpaper" removes the pin. The Termux:Widget entries Slate-Settings and
-Slate-Packages expose the same commands without opening a guest shell.
+theme wallpaper" removes the pin. The Termux:Widget entries Brazo-Settings and
+Brazo-Packages expose the same commands without opening a guest shell.
 EOF
 }
 
 need_fzf() {
-  command -v fzf >/dev/null 2>&1 || { echo "slate-settings: fzf is required" >&2; exit 1; }
+  command -v fzf >/dev/null 2>&1 || { echo "brazo-settings: fzf is required" >&2; exit 1; }
 }
 
 resolve_theme() {
   [[ -n $THEME_BIN ]] && return 0
-  THEME_BIN=$(command -v slate-theme 2>/dev/null || true)
+  THEME_BIN=$(command -v brazo-theme 2>/dev/null || true)
   if [[ -z $THEME_BIN ]]; then
     local candidate
-    for candidate in /usr/local/bin/slate-theme "$HOME/.local/bin/slate-theme"; do
+    for candidate in /usr/local/bin/brazo-theme "$HOME/.local/bin/brazo-theme"; do
       if [[ -x $candidate ]]; then
         THEME_BIN=$candidate
         return 0
@@ -40,7 +40,7 @@ resolve_theme() {
 
 need_theme() {
   resolve_theme
-  [[ -x $THEME_BIN ]] || { echo "slate-settings: slate-theme is missing" >&2; exit 1; }
+  [[ -x $THEME_BIN ]] || { echo "brazo-settings: brazo-theme is missing" >&2; exit 1; }
 }
 
 set_theme() {
@@ -51,14 +51,14 @@ set_theme() {
 
 apply_wallpaper() {
   local path=$1
-  [[ -f $path ]] || { echo "slate-settings: not a file: $path" >&2; exit 1; }
+  [[ -f $path ]] || { echo "brazo-settings: not a file: $path" >&2; exit 1; }
   install -d "$CONFIG"
   printf '%s\n' "$path" > "$CONFIG/wallpaper"
   : > "$CONFIG/wallpaper-pin"
   if command -v feh >/dev/null 2>&1 && [[ -n ${DISPLAY:-} ]]; then
     feh --bg-fill "$path" 2>/dev/null || true
   fi
-  echo "slate-settings: wallpaper set to $path"
+  echo "brazo-settings: wallpaper set to $path"
 }
 
 theme_pick() {
@@ -98,7 +98,7 @@ wallpaper_pick() {
     if [[ -n $current && $current != none ]]; then
       set_theme "$current"
     else
-      echo "slate-settings: no current theme; pick a theme first" >&2
+      echo "brazo-settings: no current theme; pick a theme first" >&2
     fi
     return 0
   fi
@@ -115,7 +115,7 @@ main() {
       --theme) shift; [[ -n ${1:-} ]] || { usage >&2; exit 2; }; set_theme "$1"; did_action=1; shift ;;
       --wallpaper) shift; [[ -n ${1:-} ]] || { usage >&2; exit 2; }; apply_wallpaper "$1"; did_action=1; shift ;;
       -h|--help) usage; exit 0 ;;
-      *) echo "slate-settings: unknown option $1" >&2; usage >&2; exit 2 ;;
+      *) echo "brazo-settings: unknown option $1" >&2; usage >&2; exit 2 ;;
     esac
   done
 

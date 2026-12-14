@@ -1,0 +1,4 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# brazo-safe: force CPU rendering for one session.
+set -Eeuo pipefail
+BRAZO_GPU_MODE=llvmpipe exec "$HOME/.shortcuts/Brazo"

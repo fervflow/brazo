@@ -1,9 +1,0 @@
-#!/data/data/com.termux/files/usr/bin/bash
-# Install/remove optional packages in the guest, as fake root.
-set -Eeuo pipefail
-CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/slate/config"
-if [[ -r $CONFIG ]]; then . "$CONFIG"; fi
-SLATE_DISTRO="${SLATE_DISTRO:-}"
-[[ -n $SLATE_DISTRO ]] || { echo "slate: run install.sh first (no container configured)" >&2; exit 1; }
-exec proot-distro login "$SLATE_DISTRO" --user root --shared-tmp -- \
-  /usr/local/bin/slate-packages "$@"

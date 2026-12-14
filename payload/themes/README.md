@@ -1,6 +1,6 @@
-# slate themes
+# brazo themes
 
-Six Omarchy-compatible palettes used by `slate-theme`:
+Six Omarchy-compatible palettes used by `brazo-theme`:
 
 | Theme | Source |
 |---|---|
@@ -13,7 +13,7 @@ Six Omarchy-compatible palettes used by `slate-theme`:
 
 The standard Omarchy themes currently carry palettes only in upstream `themes/`;
 their wallpapers are not in that tree. Drop a `backgrounds/` directory into a theme
-(or place the theme under `~/.config/slate/themes/<name>/`) and `slate-theme` will
+(or place the theme under `~/.config/brazo/themes/<name>/`) and `brazo-theme` will
 use the first image as the wallpaper. Daybreak and Nightfall include their
 backgrounds here; the first image is selected.
 

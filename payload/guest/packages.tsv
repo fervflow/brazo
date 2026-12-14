@@ -1,7 +1,7 @@
-# slate optional package catalog
+# brazo optional package catalog
 # category<TAB>id<TAB>label<TAB>description<TAB>debian<TAB>arch<TAB>kind<TAB>hint
 # kind is repo or external. External entries are listed for comparison and are
-# not installed by slate-packages yet; the hint says where to get them.
+# not installed by brazo-packages yet; the hint says where to get them.
 system	gnome-system-monitor	System Monitor	GNOME resource monitor	gnome-system-monitor	gnome-system-monitor	repo	
 system	gnome-disk-utility	Disks	GNOME disk and partition utility	gnome-disk-utility	gnome-disk-utility	repo	
 system	baobab	Disk Usage Analyzer	Graphical disk usage browser	baobab	baobab	repo	
@@ -33,12 +33,12 @@ development	shfmt	shfmt	Shell formatter	shfmt	shfmt	repo
 editor	neovim	Neovim	Terminal editor	neovim	neovim	repo	
 editor	helix	Helix	Modal editor with built-in LSP		helix	repo	Arch only; Debian: use the upstream binary
 editor	micro	Micro	Simple terminal editor	micro	micro	repo	
-editor	vscode	VS Code	Microsoft arm64 editor			external	The full profile installs it; or https://code.visualstudio.com/download
+editor	vscode	VS Code	Microsoft arm64 editor			external	Automated on Debian and Arch; creates the no-sandbox wrapper
 browser	chromium	Chromium	Lean mainstream Chromium	chromium	chromium	repo	
 browser	firefox	Firefox	Firefox ESR on Debian	firefox-esr	firefox	repo	
 browser	epiphany	GNOME Web	WebKitGTK, light and touch-friendly	epiphany-browser	epiphany	repo	
 browser	falkon	Falkon	QtWebEngine browser	falkon	falkon	repo	
-browser	helium	Helium	Privacy Chromium with uBlock; beta			external	Debian: helium-bin repo; Arch: AUR helium-browser-bin
+browser	helium	Helium	Privacy Chromium with uBlock; beta			external	Debian: automated helium-bin repo; Arch: AUR, manual
 file-manager	thunar	Thunar	GTK file manager with plugins	thunar	thunar	repo	
 file-manager	nautilus	Files	GNOME Nautilus, touch-friendly	nautilus	nautilus	repo	
 file-manager	nemo	Nemo	Cinnamon file manager	nemo	nemo	repo	

@@ -1,0 +1,10 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Install/remove optional packages in the guest, as fake root.
+set -Eeuo pipefail
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/brazo/config"
+if [[ -r $CONFIG ]]; then . "$CONFIG"; fi
+BRAZO_DISTRO="${BRAZO_DISTRO:-}"
+BRAZO_USER="${BRAZO_USER:-}"
+[[ -n $BRAZO_DISTRO ]] || { echo "brazo: run install.sh first (no container configured)" >&2; exit 1; }
+exec proot-distro login "$BRAZO_DISTRO" --user root --shared-tmp -- \
+  env BRAZO_USER="$BRAZO_USER" /usr/local/bin/brazo-packages "$@"

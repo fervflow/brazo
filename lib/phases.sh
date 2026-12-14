@@ -32,39 +32,39 @@ run_guest_shell() {
 preflight() {
   info "Preflight"
 
-  if [[ ${SLATE_TEST_MODE:-0} != 1 ]]; then
-    (( SLATE_IS_TERMUX )) || die "run this installer inside Termux (GitHub build), not on a desktop host"
+  if [[ ${BRAZO_TEST_MODE:-0} != 1 ]]; then
+    (( BRAZO_IS_TERMUX )) || die "run this installer inside Termux (GitHub build), not on a desktop host"
   fi
 
-  if [[ ${SLATE_TEST_MODE:-0} != 1 ]]; then
-    case $SLATE_ARCH in
+  if [[ ${BRAZO_TEST_MODE:-0} != 1 ]]; then
+    case $BRAZO_ARCH in
       aarch64|arm64) ;;
-      *) die "ARM64 is required; found $SLATE_ARCH" ;;
+      *) die "ARM64 is required; found $BRAZO_ARCH" ;;
     esac
 
-    if [[ $SLATE_ANDROID_API =~ ^[0-9]+$ ]] && (( SLATE_ANDROID_API < 31 )); then
-      die "Android 12 (API 31) or newer is required; found API $SLATE_ANDROID_API"
+    if [[ $BRAZO_ANDROID_API =~ ^[0-9]+$ ]] && (( BRAZO_ANDROID_API < 31 )); then
+      die "Android 12 (API 31) or newer is required; found API $BRAZO_ANDROID_API"
     fi
   fi
 
-  if [[ $SLATE_PAGE_SIZE != unknown ]] && (( SLATE_PAGE_SIZE != 4096 )); then
-    warn "kernel page size is $SLATE_PAGE_SIZE, not 4096; some tools (llama.cpp pager, some proot paths) may fail"
+  if [[ $BRAZO_PAGE_SIZE != unknown ]] && (( BRAZO_PAGE_SIZE != 4096 )); then
+    warn "kernel page size is $BRAZO_PAGE_SIZE, not 4096; some tools (llama.cpp pager, some proot paths) may fail"
   fi
 
   local min_gb=8
   [[ $DISTRO == arch ]] && min_gb=9
-  if [[ $SLATE_FREE_GB != unknown ]]; then
-    if awk -v f="$SLATE_FREE_GB" -v m="$min_gb" 'BEGIN { exit !(f < m) }'; then
-      warn "only ${SLATE_FREE_GB} GiB free; ${min_gb} GiB recommended"
+  if [[ $BRAZO_FREE_GB != unknown ]]; then
+    if awk -v f="$BRAZO_FREE_GB" -v m="$min_gb" 'BEGIN { exit !(f < m) }'; then
+      warn "only ${BRAZO_FREE_GB} GiB free; ${min_gb} GiB recommended"
     fi
   fi
 
-  if [[ ${SLATE_TEST_MODE:-0} != 1 ]]; then
-    if (( ! SLATE_HAS_X11_APP )); then
+  if [[ ${BRAZO_TEST_MODE:-0} != 1 ]]; then
+    if (( ! BRAZO_HAS_X11_APP )); then
       die "Termux:X11 is not installed. Install termux-x11-sharedUid-release.apk from https://github.com/termux/termux-x11/releases/tag/nightly"
     fi
 
-    if (( ! SLATE_HAS_WIDGET_APP )); then
+    if (( ! BRAZO_HAS_WIDGET_APP )); then
       warn "Termux:Widget is not installed; the home-screen shortcuts will not work"
     fi
 
@@ -73,13 +73,13 @@ preflight() {
     fi
   fi
 
-  if [[ $SLATE_PD_VERSION == unknown ]]; then
+  if [[ $BRAZO_PD_VERSION == unknown ]]; then
     warn "could not read the proot-distro version; commands may need adjusting"
   elif ! pd_is_modern; then
-    warn "proot-distro $SLATE_PD_VERSION is older than 5.11; the Arch tarball path needs a modern version"
+    warn "proot-distro $BRAZO_PD_VERSION is older than 5.11; the Arch tarball path needs a modern version"
   fi
 
-  if (( ! SLATE_HAS_KGSL )); then
+  if (( ! BRAZO_HAS_KGSL )); then
     warn "no usable /dev/kgsl-3d0; the session will use llvmpipe"
   fi
 
@@ -178,7 +178,7 @@ phase_distro() {
     if pd_is_modern; then
       run proot-distro install --name "$NAME" debian:trixie
     else
-      [[ $NAME == debian ]] || die "proot-distro $SLATE_PD_VERSION cannot name a Debian container; use --name debian"
+      [[ $NAME == debian ]] || die "proot-distro $BRAZO_PD_VERSION cannot name a Debian container; use --name debian"
       run proot-distro install debian
     fi
   else
@@ -199,7 +199,7 @@ phase_distro() {
     if pd_is_modern; then
       run proot-distro install --name "$NAME" "$tarball"
     else
-      [[ $NAME == archlinux ]] || die "proot-distro $SLATE_PD_VERSION cannot name an Arch container; use --name archlinux"
+      [[ $NAME == archlinux ]] || die "proot-distro $BRAZO_PD_VERSION cannot name an Arch container; use --name archlinux"
       run proot-distro install "$tarball"
     fi
   fi
@@ -217,9 +217,9 @@ stage_payload() {
   else
     printf '%s[plan]%s tar -C %q -czf %q guest themes\n' "$C_DIM" "$C_RESET" "$ROOT_DIR/payload" "$tar"
   fi
-  run proot-distro copy "$tar" "$NAME:/tmp/slate-payload.tar.gz"
-  run proot-distro login "$NAME" --user root -- mkdir -p /tmp/slate-payload
-  run proot-distro login "$NAME" --user root -- tar -xzf /tmp/slate-payload.tar.gz -C /tmp/slate-payload
+  run proot-distro copy "$tar" "$NAME:/tmp/brazo-payload.tar.gz"
+  run proot-distro login "$NAME" --user root -- mkdir -p /tmp/brazo-payload
+  run proot-distro login "$NAME" --user root -- tar -xzf /tmp/brazo-payload.tar.gz -C /tmp/brazo-payload
 }
 
 phase_guest() {
@@ -228,17 +228,17 @@ phase_guest() {
   stage_payload
 
   local envs=(
-    "SLATE_USER=$USER_NAME"
-    "SLATE_DISTRO=$DISTRO"
-    "SLATE_PROFILE=$PROFILE"
-    "SLATE_RESOLUTION=$RESOLUTION"
-    "SLATE_DPI=$DPI"
-    "SLATE_GPU_MODE=$GPU_MODE"
-    "SLATE_WITH_DEV=$WITH_DEV"
+    "BRAZO_USER=$USER_NAME"
+    "BRAZO_DISTRO=$DISTRO"
+    "BRAZO_PROFILE=$PROFILE"
+    "BRAZO_RESOLUTION=$RESOLUTION"
+    "BRAZO_DPI=$DPI"
+    "BRAZO_GPU_MODE=$GPU_MODE"
+    "BRAZO_WITH_DEV=$WITH_DEV"
   )
 
   run proot-distro login "$NAME" --user root --shared-tmp -- env "${envs[@]}" \
-    /bin/bash /tmp/slate-payload/guest/setup.sh
+    /bin/bash /tmp/brazo-payload/guest/setup.sh
 
   ok "guest base ready"
 }
@@ -251,8 +251,8 @@ phase_dev() {
 
   info "Developer toolchain (mise, Playwright, opencode)"
   run_guest_shell "$USER_NAME" \
-    "SLATE_PROFILE=$PROFILE /bin/bash /tmp/slate-payload/guest/dev.sh" \
-    || warn "developer toolchain reported a problem; rerun /tmp/slate-payload/guest/dev.sh in the guest"
+    "BRAZO_PROFILE=$PROFILE /bin/bash /tmp/brazo-payload/guest/dev.sh" \
+    || warn "developer toolchain reported a problem; rerun /tmp/brazo-payload/guest/dev.sh in the guest"
 
   ok "developer toolchain phase finished"
 }
@@ -279,11 +279,11 @@ phase_dotfiles() {
     else
       printf '%s[plan]%s tar -C %q --exclude=.git -czf %q .\n' "$C_DIM" "$C_RESET" "$DOTFILES_RESOLVED" "$tar"
     fi
-    run proot-distro copy "$tar" "$NAME:/tmp/slate-dotfiles.tar.gz" || {
+    run proot-distro copy "$tar" "$NAME:/tmp/brazo-dotfiles.tar.gz" || {
       warn "could not copy the dotfiles payload; skipping"
       return 0
     }
-    run_guest_shell "$USER_NAME" "rm -rf ~/dotfiles && mkdir -p ~/dotfiles && tar -xzf /tmp/slate-dotfiles.tar.gz -C ~/dotfiles" || {
+    run_guest_shell "$USER_NAME" "rm -rf ~/dotfiles && mkdir -p ~/dotfiles && tar -xzf /tmp/brazo-dotfiles.tar.gz -C ~/dotfiles" || {
       warn "could not extract dotfiles; skipping"
       return 0
     }
@@ -312,28 +312,28 @@ phase_launcher() {
 
   local config
   config=$(cat <<EOF
-# slate configuration (generated)
-SLATE_DISTRO=$NAME
-SLATE_USER=$USER_NAME
-SLATE_RESOLUTION=$RESOLUTION
-SLATE_DPI=$DPI
-SLATE_GPU_MODE=$GPU_MODE
+# brazo configuration (generated)
+BRAZO_DISTRO=$NAME
+BRAZO_USER=$USER_NAME
+BRAZO_RESOLUTION=$RESOLUTION
+BRAZO_DPI=$DPI
+BRAZO_GPU_MODE=$GPU_MODE
 EOF
 )
-  printf '%s\n' "$config" | write_file_if_changed "$HOME/.config/slate/config"
+  printf '%s\n' "$config" | write_file_if_changed "$HOME/.config/brazo/config"
 
   run mkdir -p "$HOME/.shortcuts"
-  run install -m 0755 "$ROOT_DIR/payload/termux/slate" "$HOME/.shortcuts/Slate"
-  run install -m 0755 "$ROOT_DIR/payload/termux/slate-safe" "$HOME/.shortcuts/Slate-SAFE"
-  run install -m 0755 "$ROOT_DIR/payload/termux/slate-stop" "$HOME/.shortcuts/Slate-Stop"
-  run install -m 0755 "$ROOT_DIR/payload/termux/slate-packages" "$HOME/.shortcuts/Slate-Packages"
-  run install -m 0755 "$ROOT_DIR/payload/termux/slate-settings" "$HOME/.shortcuts/Slate-Settings"
+  run install -m 0755 "$ROOT_DIR/payload/termux/brazo" "$HOME/.shortcuts/Brazo"
+  run install -m 0755 "$ROOT_DIR/payload/termux/brazo-safe" "$HOME/.shortcuts/Brazo-SAFE"
+  run install -m 0755 "$ROOT_DIR/payload/termux/brazo-stop" "$HOME/.shortcuts/Brazo-Stop"
+  run install -m 0755 "$ROOT_DIR/payload/termux/brazo-packages" "$HOME/.shortcuts/Brazo-Packages"
+  run install -m 0755 "$ROOT_DIR/payload/termux/brazo-settings" "$HOME/.shortcuts/Brazo-Settings"
   run mkdir -p "$HOME/.local/bin"
-  run install -m 0755 "$ROOT_DIR/payload/termux/slate-packages" "$HOME/.local/bin/slate-packages"
-  run install -m 0755 "$ROOT_DIR/payload/termux/slate-settings" "$HOME/.local/bin/slate-settings"
+  run install -m 0755 "$ROOT_DIR/payload/termux/brazo-packages" "$HOME/.local/bin/brazo-packages"
+  run install -m 0755 "$ROOT_DIR/payload/termux/brazo-settings" "$HOME/.local/bin/brazo-settings"
   if [[ -n ${PREFIX:-} && -d $PREFIX/bin ]]; then
-    run install -m 0755 "$ROOT_DIR/payload/termux/slate-packages" "$PREFIX/bin/slate-packages"
-    run install -m 0755 "$ROOT_DIR/payload/termux/slate-settings" "$PREFIX/bin/slate-settings"
+    run install -m 0755 "$ROOT_DIR/payload/termux/brazo-packages" "$PREFIX/bin/brazo-packages"
+    run install -m 0755 "$ROOT_DIR/payload/termux/brazo-settings" "$PREFIX/bin/brazo-settings"
   fi
 
   if have termux-x11-preference; then
@@ -392,17 +392,17 @@ phase_verify() {
     failures=$((failures + 1))
   fi
 
-  if run_guest_shell "$USER_NAME" 'command -v slate-theme >/dev/null && slate-theme --list' >/dev/null 2>&1; then
-    ok "slate-theme is available"
+  if run_guest_shell "$USER_NAME" 'command -v brazo-theme >/dev/null && brazo-theme --list' >/dev/null 2>&1; then
+    ok "brazo-theme is available"
   else
-    warn "slate-theme is missing"
+    warn "brazo-theme is missing"
     failures=$((failures + 1))
   fi
 
-  if run_guest_shell "$USER_NAME" 'test -x /usr/local/bin/slate-packages && test -x /usr/local/bin/slate-settings'; then
+  if run_guest_shell "$USER_NAME" 'test -x /usr/local/bin/brazo-packages && test -x /usr/local/bin/brazo-settings'; then
     ok "optional app and settings menus are available"
   else
-    warn "slate-packages or slate-settings is missing"
+    warn "brazo-packages or brazo-settings is missing"
     failures=$((failures + 1))
   fi
 
@@ -416,7 +416,7 @@ phase_verify() {
 
 Next:
   1. Home screen -> Widgets -> Termux:Widget -> place it.
-  2. Tap "Slate" to start. Use "Slate-SAFE" if KGSL is unstable.
+  2. Tap "Brazo" to start. Use "Brazo-SAFE" if KGSL is unstable.
   3. In the guest: cd ~/dotfiles && ./dotfiles status
   4. Check the GPU mode: cat /tmp/runtime-\$(id -u)/gpu-mode
 EOF

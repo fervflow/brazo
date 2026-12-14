@@ -27,9 +27,9 @@ Install a lean Linux development desktop in Termux + proot + Termux:X11.
 
 Options:
   --distro debian|arch      Guest distribution (default: debian)
-  --name NAME               Container name (default: slate-debian / slate-arch)
+  --name NAME               Container name (default: brazo-debian / brazo-arch)
   --user NAME               Linux user inside the guest (required)
-  --profile lean|dev|full   Package/tool profile (default: dev)
+  --profile lean|dev        Package/tool profile (default: dev)
   --gpu auto|kgsl|llvmpipe  Initial GPU policy (default: auto)
   --resolution WxH          Termux:X11 X root (default: 1920x1200)
   --dpi N                   X11 DPI (default: 120)
@@ -41,7 +41,7 @@ Options:
   --skip-termux             Assume Termux packages are already installed
   --skip-android            Do not try adb-based Android settings
   --adb-serial SERIAL       Pick one adb device
-  --recreate                Remove and recreate an existing slate container
+  --recreate                Remove and recreate an existing brazo container
   -n, --dry-run             Print actions without changing anything
   -y, --yes                 Answer yes to prompts
       --force               Replace conflicting files after backing them up
@@ -53,10 +53,10 @@ Options:
 Profiles:
   lean  X11 + Awesome + terminal + shell + git. No editor/toolchains.
   dev   lean + mise (Node/Python/pnpm) + Playwright Chromium + opencode.
-  full  dev + VS Code, Firefox, mpv, zathura + PDF backend and imv.
 
-After the first boot, slate-packages installs or removes optional apps and
-slate-settings switches the theme and wallpaper.
+Editor, browser, media, document and image apps are not profile defaults. After
+the first boot, brazo-packages installs or removes them and brazo-settings
+switches the theme and wallpaper.
 
 Examples:
   ./install.sh --dry-run --profile dev --user yourname
@@ -91,7 +91,7 @@ parse_args() {
       --verbose) VERBOSE=1 ;;
       --no-color) NO_COLOR=1 ;;
       -h|--help) usage; exit 0 ;;
-      --version) printf '%s\n' "slate 0.1.0"; exit 0 ;;
+      --version) printf '%s\n' "brazo 0.1.0"; exit 0 ;;
       *) die "unknown option: $1 (see --help)" ;;
     esac
     shift
@@ -100,17 +100,17 @@ parse_args() {
   case $DISTRO in debian|arch) ;; *) die "unsupported distro: $DISTRO (use debian or arch)" ;; esac
   [[ -n $USER_NAME ]] || die "choose a Linux user: --user NAME (there is no default)"
   [[ $USER_NAME =~ ^[a-z_][a-z0-9_-]*$ ]] || die "invalid Linux user name: $USER_NAME"
-  case $PROFILE in lean|dev|full) ;; *) die "unsupported profile: $PROFILE (use lean, dev or full)" ;; esac
+  case $PROFILE in lean|dev) ;; *) die "unsupported profile: $PROFILE (use lean or dev)" ;; esac
   case $GPU_MODE in auto|kgsl|llvmpipe|virgl) ;; *) die "unsupported GPU mode: $GPU_MODE" ;; esac
   [[ $RESOLUTION =~ ^[0-9]{3,5}x[0-9]{3,5}$ ]] || die "resolution must look like 1920x1200"
   [[ $DPI =~ ^[0-9]{2,3}$ ]] || die "DPI must be a number"
   if [[ -z $NAME ]]; then
-    NAME="slate-$DISTRO"
+    NAME="brazo-$DISTRO"
   fi
   [[ $NAME =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "invalid container name: $NAME"
 
   if (( ! PROFILE_EXPLICIT )); then
-    info "profile: dev (default; use --profile lean|full to change)"
+    info "profile: dev (default; use --profile lean to change)"
   fi
 
   if (( NO_DEV )); then

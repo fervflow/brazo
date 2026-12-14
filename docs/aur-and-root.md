@@ -39,12 +39,12 @@ Prebuilt packages and the shipped image are the expected path.
 They generally expect `-bin` AUR packages or distribution packages. None of them
 provide a transparent guest `sudo`/`fakeroot` for proot.
 
-## What slate does today
+## What brazo does today
 
 - No broker. `sudo` inside the guest is not expected to work; admin work uses a
   root login:
   ```bash
-  proot-distro login slate-debian --user root
+  proot-distro login brazo-debian --user root
   ```
 - Prefer `-bin` AUR packages and distribution packages.
 - Debian is the safer profile for a general dev box; Arch source builds may fail
@@ -57,10 +57,10 @@ The clean design for Termux/proot-distro is a **host-side broker**:
 1. The Termux launcher starts a second
    `proot-distro login <name> --user root --shared-tmp` process running a small
    server.
-2. The server listens on `/tmp/slate-root/sock` (shared through `--shared-tmp`).
+2. The server listens on `/tmp/brazo-root/sock` (shared through `--shared-tmp`).
 3. Guest `sudo` and `fakeroot` clients send argv/cwd/env over the socket; the
    server executes them as fake root and relays stdout/stderr/exit.
-4. The broker starts eagerly only when `SLATE_ROOT_BROKER=1` (or lazily on a
+4. The broker starts eagerly only when `BRAZO_ROOT_BROKER=1` (or lazily on a
    wake file) and is stopped with the session.
 5. It should never be enabled by default: it costs a second proot process and
    widens the trust boundary.
@@ -69,5 +69,5 @@ Omnihome’s client/server code is the reference. A port should keep its token o
 socket permissions, and its `fakeroot` behavior, but it must be tested on device
 because proot-distro starts the root session differently from the Omdroid app.
 
-**Status:** not implemented in `slate` yet. This is the first optional module to
+**Status:** not implemented in `brazo` yet. This is the first optional module to
 add after the base device round, if you need AUR source builds.

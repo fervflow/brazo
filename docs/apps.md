@@ -9,9 +9,10 @@ Rules:
 - `lean`/`dev` do not install an editor, browser, media player, document viewer
   or image viewer. They install the desktop plumbing, PCManFM, `pavucontrol`,
   Kitty and Xfce4-terminal.
-- `full` is the opt-in bundle: VS Code, Firefox, mpv, Zathura and imv.
-- `slate-packages` installs or removes everything in the catalog, including the
-  `full` extras. External entries print a hint instead of pretending to install.
+- There is no `full` profile. Editor, browser, media, document and image apps
+  are always chosen with `brazo-packages`.
+- External entries either use their official installer (VS Code, Debian Helium)
+  or print a manual hint (Arch Helium, Flea, Strata, PdfCraft, opencode).
 - Touch first, then keyboard. X11 only: Wayland-only gestures are not a reason
   to pick an app.
 
@@ -23,7 +24,7 @@ Rules:
 | Touch file manager | Nautilus | GTK4, large targets, search and recent files. |
 | Terminal | Kitty (base) | Tabs, ligatures, images, good touch scroll; Xfce4-terminal fallback. |
 | Minimal terminal | Alacritty | Small and fast; no tabs, so pair it with tmux/zellij. |
-| Editor | VS Code | Target workflow, Marketplace, arm64 builds; `full` or manual. |
+| Editor | VS Code | Target workflow, Marketplace, arm64 builds; `brazo-packages`. |
 | Terminal editor | Neovim | Already supported by the dotfiles; no GUI dependency. |
 | Browser | Chromium | Leanest mainstream Chromium family in the 10-tab test. |
 | Compatibility browser | Firefox ESR | Best site compatibility when Chromium misbehaves. |
@@ -42,12 +43,10 @@ Rules:
 |---|---|
 | `lean` base | PCManFM, `pavucontrol`, rofi, picom, Kitty, Xfce4-terminal |
 | `dev` | base + mise, Node/Python/pnpm, Playwright Chromium, opencode |
-| `full` | dev + VS Code, Firefox, mpv, Zathura + `zathura-pdf-poppler`, imv |
-| Catalog | All alternatives below, plus system, CLI, services and development extras |
+| Catalog | Editor, browser, media, documents, images, audio, plus system, CLI, services and development extras |
 
-The catalog never contains the lean base packages, so `slate-packages --remove`
-cannot remove PCManFM, `pavucontrol`, Kitty or Xfce4-terminal by accident. The
-`full` extras are in the catalog and can be removed.
+The catalog never contains the lean base packages, so `brazo-packages --remove`
+cannot remove PCManFM, `pavucontrol`, Kitty or Xfce4-terminal by accident.
 
 Services are packages only. The guest has no systemd, so start Syncthing manually
 (`syncthing serve`) or from a user service of your own.
@@ -111,13 +110,13 @@ Xfce4-terminal exists for the rare case where Kitty’s GPU/IME path misbehaves.
 
 | App | Debian | Arch ARM | Notes |
 |---|---|---|---|
-| VS Code | external | external | The target editor. Official arm64 deb/tarball; `full` installs it. |
+| VS Code | external | external | The target editor. `brazo-packages` installs the official arm64 deb/tarball and creates the no-sandbox wrapper. |
 | Neovim | `neovim` | `neovim` | Dotfiles fallback `EDITOR`; terminal-only. |
 | Helix | — | `helix` | Modal, built-in LSP; Arch only in the catalog. |
 | Micro | `micro` | `micro` | Simple modeless terminal editor. |
 
 The base has `nano` only as a rescue editor; that is not the “editor choice”.
-Use `slate-packages` or `full` for a real editor.
+Use `brazo-packages` for a real editor.
 
 ## Browsers
 
@@ -130,7 +129,7 @@ is a poor fit for proot.
 | Firefox | `firefox-esr` | `firefox` | Compatibility fallback; much higher memory in the 10-tab test. |
 | GNOME Web | `epiphany-browser` | `epiphany` | WebKitGTK, light, touch-friendly; fewer extensions. |
 | Falkon | `falkon` | `falkon` | QtWebEngine; light GUI, smaller ecosystem. |
-| Helium | external | external | Chromium + uBlock, beta 0.23.x; Debian/Ubuntu arm64 apt repo, Arch AUR. |
+| Helium | external | external | Chromium + uBlock, beta 0.23.x; `brazo-packages` automates the Debian/Ubuntu arm64 apt repo; Arch AUR is manual. |
 
 10-tab memory benchmark from the research pass: Chromium ~975 MB, Helium
 ~1005 MB, Brave ~1023 MB, Firefox ~2.33 GB. Helium is close to Chromium, not a
@@ -147,10 +146,10 @@ defaults and accept beta status.
 | Clapper | `clapper` | `clapper` | GTK4/GStreamer, modern UI, touch gestures in 0.10. |
 | VLC | `vlc` | `vlc` | Broad format fallback; heavier Qt stack. |
 
-`full` installs mpv. For a touch-first session, add Celluloid or Clapper; keep
-mpv for quick playback and scripts. Celluloid is the safer libmpv default,
-Clapper is the newer GTK4/GStreamer option, and Haruna is for people who want a
-full KDE-style control surface.
+For a touch-first session, add Celluloid or Clapper; keep mpv for quick
+playback and scripts. Celluloid is the safer libmpv default, Clapper is the
+newer GTK4/GStreamer option, and Haruna is for people who want a full KDE-style
+control surface.
 
 ## Document and PDF viewers
 
@@ -162,8 +161,8 @@ full KDE-style control surface.
 | qpdfview | `qpdfview` | — | Qt tabbed viewer; Debian only in the catalog. |
 | PdfCraft | external | external | Rust PDF workbench/editor, 0.23.2, ARM64 deb/Arch; about 55% Acrobat readiness and still alpha. |
 
-`full` installs Zathura. For a tablet, Papers is usually the better first pick;
-keep Zathura for keyboard work and large PDFs.
+For a tablet, Papers is usually the better first pick; keep Zathura for
+keyboard work and large PDFs.
 
 ## Image viewers
 
@@ -175,7 +174,7 @@ keep Zathura for keyboard work and large PDFs.
 | gThumb | `gthumb` | `gthumb` | Browser/organizer and light editor; heavier. |
 | Ristretto | `ristretto` | `ristretto` | Xfce viewer; very light. |
 
-`full` installs imv. Add Loupe for touch or qimgv on Debian for folder browsing.
+Add Loupe for touch, or qimgv on Debian for folder browsing.
 
 ## Audio
 
@@ -186,6 +185,10 @@ The current stack streams PulseAudio over TCP from Termux to the guest.
 | pavucontrol | base | base | Correct mixer for PulseAudio-over-TCP. |
 | pavucontrol-qt | `pavucontrol-qt` | `pavucontrol-qt` | Qt port; useful in a KDE/Qt session. |
 | pulsemixer | `pulsemixer` | `pulsemixer` | Terminal mixer; keyboard-friendly. |
+
+`pavucontrol` stays the base choice because it is GTK and inherits the
+generated GTK palette. `pavucontrol-qt` would need a separate Qt style setup to
+match the rest of the desktop, so it is only a Qt-session alternative.
 
 `pwvucontrol`, `qpwgraph` and `helvum` are PipeWire tools. Do not install them
 for this stack unless the audio backend is migrated to PipeWire.
@@ -221,7 +224,8 @@ category<TAB>id<TAB>label<TAB>description<TAB>debian<TAB>arch<TAB>kind<TAB>hint
 - `kind=repo`: fill at least one package column. Blank means “not packaged on
   that distro” and the entry is hidden there.
 - `kind=external`: leave both package columns empty and put the useful command
-  or URL in `hint`.
+  or URL in `hint`. `brazo-packages` has dedicated installers for VS Code and
+  Debian Helium; other external entries print the hint.
 - Use commas for multiple packages, for example
   `zathura,zathura-pdf-poppler`.
 - Add the entry to `tests/run.sh` only if it changes the catalog rules; the

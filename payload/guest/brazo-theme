@@ -1,0 +1,102 @@
+#!/bin/bash
+# brazo-theme: switch the Awesome/kitty/rofi palette from an Omarchy colors.toml.
+set -Eeuo pipefail
+
+USER_THEMES="${XDG_CONFIG_HOME:-$HOME/.config}/brazo/themes"
+SYSTEM_THEMES="${BRAZO_THEME_ROOT:-/usr/local/share/brazo/themes}"
+GENERATOR="${BRAZO_THEME_GENERATOR:-${HOME}/.local/lib/brazo/theme-to-awesome.py}"
+[[ -r $GENERATOR ]] || GENERATOR=/usr/local/lib/brazo/theme-to-awesome.py
+
+usage() {
+  cat <<'EOF'
+Usage: brazo-theme <name>
+       brazo-theme --list
+       brazo-theme --current
+
+Themes are read from ~/.config/brazo/themes/<name>/colors.toml first, then
+/usr/local/share/brazo/themes/<name>/colors.toml. A theme may also carry a
+backgrounds/ directory; the first image becomes the wallpaper.
+EOF
+}
+
+list_themes() {
+  {
+    [[ -d $USER_THEMES ]] && find "$USER_THEMES" -mindepth 2 -maxdepth 2 -name colors.toml -printf '%h\n'
+    [[ -d $SYSTEM_THEMES ]] && find "$SYSTEM_THEMES" -mindepth 2 -maxdepth 2 -name colors.toml -printf '%h\n'
+  } | xargs -r -n1 basename | sort -u
+}
+
+theme_root_for() {
+  local name=$1
+  if [[ -f $USER_THEMES/$name/colors.toml ]]; then
+    printf '%s' "$USER_THEMES"
+  else
+    printf '%s' "$SYSTEM_THEMES"
+  fi
+}
+
+case ${1:-} in
+  ""|-h|--help)
+    usage
+    exit 0
+    ;;
+  --list)
+    list_themes
+    exit 0
+    ;;
+  --current)
+    cat "${XDG_CONFIG_HOME:-$HOME/.config}/brazo/theme" 2>/dev/null || echo "none"
+    exit 0
+    ;;
+  -*)
+    echo "brazo-theme: unknown option $1" >&2
+    usage >&2
+    exit 2
+    ;;
+esac
+
+name=$1
+root=$(theme_root_for "$name")
+if [[ ! -f $root/$name/colors.toml ]]; then
+  echo "brazo-theme: unknown theme: $name" >&2
+  echo "Available:" >&2
+  list_themes >&2
+  exit 1
+fi
+
+pinned_wallpaper=""
+if [[ -e ${XDG_CONFIG_HOME:-$HOME/.config}/brazo/wallpaper-pin ]]; then
+  pinned_wallpaper=$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/brazo/wallpaper" 2>/dev/null || true)
+fi
+
+python3 "$GENERATOR" --theme-dir "$root" --name "$name" --home "$HOME"
+
+# A wallpaper explicitly chosen in brazo-settings survives theme changes.
+if [[ -n $pinned_wallpaper ]]; then
+  if [[ -r $pinned_wallpaper ]]; then
+    printf '%s\n' "$pinned_wallpaper" > "${XDG_CONFIG_HOME:-$HOME/.config}/brazo/wallpaper"
+  else
+    echo "brazo-theme: pinned wallpaper is missing: $pinned_wallpaper" >&2
+  fi
+fi
+
+if [[ ${BRAZO_THEME_NO_RELOAD:-0} != 1 && -n ${DISPLAY:-} ]] && command -v xrdb >/dev/null 2>&1; then
+  xrdb -merge "$HOME/.config/brazo/Xresources" 2>/dev/null || true
+fi
+
+if [[ ${BRAZO_THEME_NO_RELOAD:-0} != 1 && -n ${DISPLAY:-} ]] && command -v feh >/dev/null 2>&1 && [[ -r $HOME/.config/brazo/wallpaper ]]; then
+  feh --bg-fill "$(cat "$HOME/.config/brazo/wallpaper")" 2>/dev/null || true
+fi
+
+if [[ ${BRAZO_THEME_NO_RELOAD:-0} != 1 ]] && command -v awesome-client >/dev/null 2>&1 && [[ -n ${DISPLAY:-} ]]; then
+  awesome-client 'awesome.restart()' >/dev/null 2>&1 || true
+fi
+
+if [[ ${BRAZO_THEME_NO_RELOAD:-0} != 1 && -n ${DISPLAY:-} ]] && command -v kitty >/dev/null 2>&1; then
+  # Running kitty instances reload their config when they receive SIGUSR1;
+  # the file is also read on the next start.
+  pkill -USR1 -x kitty 2>/dev/null || true
+fi
+
+echo "brazo-theme: switched to $name"
+echo "  restart Awesome if it did not reload: Mod+Ctrl+r"

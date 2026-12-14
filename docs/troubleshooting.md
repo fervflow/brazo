@@ -1,4 +1,4 @@
-# slate troubleshooting
+# brazo troubleshooting
 
 ## Installer
 
@@ -8,21 +8,22 @@ Run it in the Termux app, not on a laptop shell. For a read-only plan on a
 laptop, use:
 
 ```bash
-SLATE_TEST_MODE=1 ./install.sh --dry-run --profile lean --user dev --distro debian --name debian \
+BRAZO_TEST_MODE=1 ./install.sh --dry-run --profile lean --user dev --distro debian --name brazo-debian \
   --skip-termux --skip-android --no-dotfiles --no-dev
 ```
 
-### `slate-packages` says an entry is external
+### `brazo-packages` says an entry is external
 
 The catalog entry needs a vendor repository, an AUR helper or a manual build.
-The menu prints the hint from `payload/guest/packages.tsv`. VS Code is installed
-by `full`; Helium, Flea, Strata, PdfCraft and opencode are manual or upstream
-installers. Do not expect the package list to build an untested AUR package.
+The menu prints the hint from `payload/guest/packages.tsv`. VS Code and Debian
+Helium have automated external installers. Arch Helium, Flea, Strata, PdfCraft
+and opencode are manual or upstream installers. Do not expect the package list
+to build an untested AUR package.
 
 ### `sudo` fails in the guest
 
 `sudo` is not reliable in a proot user session. Package installs and removals go
-through the Termux `Slate-Packages` shortcut, which uses
+through the Termux `Brazo-Packages` shortcut, which uses
 `proot-distro login --user root`. Theme and wallpaper changes do not need root.
 
 ### `Termux:X11 is not installed`
@@ -33,8 +34,7 @@ once. The companion package is `termux-x11-nightly`.
 ### `choose a Linux user: --user NAME`
 
 There is no default guest user. Add `--user yourname` (lowercase, no spaces).
-The profile still defaults to `dev`; use `--profile lean` or `--profile full` to
-change it.
+The profile still defaults to `dev`; use `--profile lean` to change it.
 
 ### `proot-distro is missing`
 
@@ -58,14 +58,14 @@ appendix.
 Delete the cached tarball and re-download:
 
 ```bash
-rm -f ~/.cache/slate/ArchLinuxARM-aarch64-latest.tar.gz*
+rm -f ~/.cache/brazo/ArchLinuxARM-aarch64-latest.tar.gz*
 ```
 
 ## Session
 
 ### Black screen / no Awesome
 
-Check `~/slate-session.log` in the guest and the Termux:X11 log.
+Check `~/brazo-session.log` in the guest and the Termux:X11 log.
 
 ```bash
 pkill -f com.termux.x11.CmdEntryPoint
@@ -80,7 +80,7 @@ MESA_LOADER_DRIVER_OVERRIDE=kgsl glxinfo -B
 ldconfig
 ```
 
-If it still falls back, use `Slate-SAFE`; KGSL is not working on this boot.
+If it still falls back, use `Brazo-SAFE`; KGSL is not working on this boot.
 
 ### Tearing / flicker
 
@@ -120,17 +120,37 @@ Service name if enabling manually:
 
 ## Guest packages / tools
 
+### GTK apps keep the old colors
+
+`brazo-theme` writes GTK3/GTK4 CSS, but a running app may not reload it. Restart
+PCManFM, pavucontrol or the app in question. Check:
+
+```bash
+cat ~/.config/gtk-3.0/brazo-colors.css | head
+grep brazo-colors.css ~/.config/gtk-3.0/gtk.css
+```
+
+### Nerd Font icons are missing
+
+The installer downloads JetBrainsMono Nerd Font when the distro package is
+missing. Force a cache rebuild and check the family:
+
+```bash
+fc-cache -f
+fc-list | grep -i 'JetBrainsMono Nerd Font' | head
+```
+
 ### `awesome -c ... -k` fails
 
 The patcher keeps a backup. Restore it and run again:
 
 ```bash
-ls ~/.config/awesome/rc.lua.slate-backup-*
+ls ~/.config/awesome/rc.lua.brazo-backup-*
 ```
 
 ### dotfiles says `missing required commands`
 
-The slate installer installs the base commands first. If you run dotfiles
+The brazo installer installs the base commands first. If you run dotfiles
 manually, install the missing package or drop `DOTFILES_SKIP_DEPS=1`.
 
 ### dotfiles tries to use sudo
@@ -164,7 +184,7 @@ export UV_LINK_MODE=copy
 Use a root login for admin operations:
 
 ```bash
-proot-distro login slate-debian --user root
+proot-distro login brazo-debian --user root
 ```
 
 The installer itself runs package installation through a root login. The
@@ -185,9 +205,9 @@ export PATH="$HOME/.local/bin:$PATH"
 ## Recovery
 
 ```bash
-proot-distro backup --output ~/storage/downloads/slate-$(date +%F).tar.gz slate-debian
+proot-distro backup --output ~/storage/downloads/brazo-$(date +%F).tar.gz brazo-debian
 ./install.sh --user yourname --recreate --yes
 ```
 
 `--recreate` backs up the container before removing it. The backup is under
-`~/.local/state/slate/backups/`.
+`~/.local/state/brazo/backups/`.

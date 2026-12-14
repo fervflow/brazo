@@ -1,21 +1,21 @@
 #!/bin/bash
-# slate guest session: choose a GPU mode, then start AwesomeWM.
+# brazo guest session: choose a GPU mode, then start AwesomeWM.
 # Runs inside the proot container as the desktop user.
 set -u
 
-LOG="${HOME:-/tmp}/slate-session.log"
+LOG="${HOME:-/tmp}/brazo-session.log"
 exec >>"$LOG" 2>&1
-echo "--- slate session $(date -Is) ---"
+echo "--- brazo session $(date -Is) ---"
 
-if [[ -r ${HOME:-/nonexistent}/.config/slate/session.env ]]; then
+if [[ -r ${HOME:-/nonexistent}/.config/brazo/session.env ]]; then
   # shellcheck disable=SC1091
-  . "$HOME/.config/slate/session.env"
+  . "$HOME/.config/brazo/session.env"
 fi
 
-GPU_MODE="${GPU_MODE:-${SLATE_GPU_MODE:-auto}}"
-FALLBACK="${SLATE_GPU_FALLBACK:-1}"
+GPU_MODE="${GPU_MODE:-${BRAZO_GPU_MODE:-auto}}"
+FALLBACK="${BRAZO_GPU_FALLBACK:-1}"
 
-export DISPLAY="${SLATE_DISPLAY:-${DISPLAY:-:0}}"
+export DISPLAY="${BRAZO_DISPLAY:-${DISPLAY:-:0}}"
 export XDG_SESSION_TYPE=x11
 export XDG_CURRENT_DESKTOP=awesome
 export XDG_RUNTIME_DIR="/tmp/runtime-$(id -u)"
@@ -27,7 +27,7 @@ export PULSE_SERVER=tcp:127.0.0.1:4713
 export QT_QPA_PLATFORM=xcb
 export GDK_BACKEND=x11
 export SDL_VIDEODRIVER=x11
-export TERMINAL=kitty
+BRAZO_TERMINAL=kitty
 
 export MALLOC_ARENA_MAX=2
 export MESA_SHADER_CACHE_MAX_SIZE=128M
@@ -41,26 +41,29 @@ kgsl_ok() {
 }
 
 apply_kgsl() {
+  BRAZO_TERMINAL=kitty
   export MESA_LOADER_DRIVER_OVERRIDE=kgsl
   local icd=/usr/share/vulkan/icd.d/freedreno_icd.aarch64.json
   [[ -r $icd ]] && export VK_ICD_FILENAMES="$icd"
   export FD_KGSL_ENABLE_DMABUF=1
-  export SLATE_PICOM=1
+  export BRAZO_PICOM=1
   echo "gpu: kgsl"
 }
 
 apply_software() {
+  BRAZO_TERMINAL=xfce4-terminal
   export MESA_LOADER_DRIVER_OVERRIDE=swrast
   export LIBGL_ALWAYS_SOFTWARE=1
   export GALLIUM_DRIVER=llvmpipe
-  export SLATE_PICOM=0
+  export BRAZO_PICOM=0
   echo "gpu: llvmpipe"
 }
 
 apply_virgl() {
+  BRAZO_TERMINAL=xfce4-terminal
   export GALLIUM_DRIVER=virpipe
   export MESA_GL_VERSION_OVERRIDE=4.0
-  export SLATE_PICOM=0
+  export BRAZO_PICOM=0
   echo "gpu: virgl"
 }
 
@@ -83,17 +86,19 @@ echo "$GPU_MODE" > "$XDG_RUNTIME_DIR/gpu-mode"
 export GPU_MODE
 
 xrdb -merge "$HOME/.Xresources" 2>/dev/null || true
-[[ -r $HOME/.config/slate/Xresources ]] && xrdb -merge "$HOME/.config/slate/Xresources" 2>/dev/null || true
+[[ -r $HOME/.config/brazo/Xresources ]] && xrdb -merge "$HOME/.config/brazo/Xresources" 2>/dev/null || true
 setxkbmap -layout us,latam -option grp:alt_shift_toggle 2>/dev/null || true
 
 if command -v awesome >/dev/null 2>&1; then
   :
 else
-  echo "slate: awesome is missing" >&2
+  echo "brazo: awesome is missing" >&2
   exit 127
 fi
 
 start_awesome() {
+  export BRAZO_TERMINAL
+  export TERMINAL="$BRAZO_TERMINAL"
   dbus-run-session -- awesome
 }
 

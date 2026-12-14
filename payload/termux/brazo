@@ -1,19 +1,19 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# slate: start the Termux:X11 + proot + Awesome session.
+# brazo: start the Termux:X11 + proot + Awesome session.
 set -Eeuo pipefail
 
-CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/slate/config"
-OVERRIDE_GPU_MODE="${SLATE_GPU_MODE:-}"
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/brazo/config"
+OVERRIDE_GPU_MODE="${BRAZO_GPU_MODE:-}"
 if [[ -r $CONFIG ]]; then
   # shellcheck disable=SC1090
   . "$CONFIG"
 fi
 
-SLATE_DISTRO="${SLATE_DISTRO:-slate-debian}"
-SLATE_USER="${SLATE_USER:-dev}"
-SLATE_DPI="${SLATE_DPI:-120}"
-SLATE_GPU_MODE="${OVERRIDE_GPU_MODE:-${SLATE_GPU_MODE:-auto}}"
-SLATE_DISPLAY="${SLATE_DISPLAY:-:0}"
+BRAZO_DISTRO="${BRAZO_DISTRO:-brazo-debian}"
+BRAZO_USER="${BRAZO_USER:-dev}"
+BRAZO_DPI="${BRAZO_DPI:-120}"
+BRAZO_GPU_MODE="${OVERRIDE_GPU_MODE:-${BRAZO_GPU_MODE:-auto}}"
+BRAZO_DISPLAY="${BRAZO_DISPLAY:-:0}"
 
 cleanup() {
   pkill -f com.termux.x11.CmdEntryPoint 2>/dev/null || true
@@ -34,23 +34,23 @@ pulseaudio --start --exit-idle-time=-1 >/dev/null 2>&1 || true
 pactl load-module module-native-protocol-tcp \
   auth-ip-acl=127.0.0.1 auth-anonymous=1 >/dev/null 2>&1 || true
 
-termux-x11 "$SLATE_DISPLAY" -ac -dpi "$SLATE_DPI" >/dev/null 2>&1 &
-DISPLAY_NUM=${SLATE_DISPLAY#:}
+termux-x11 "$BRAZO_DISPLAY" -ac -dpi "$BRAZO_DPI" >/dev/null 2>&1 &
+DISPLAY_NUM=${BRAZO_DISPLAY#:}
 for _ in $(seq 1 60); do
   [[ -S "$TMPDIR/.X11-unix/X$DISPLAY_NUM" ]] && break
   sleep 0.5
 done
 if [[ ! -S "$TMPDIR/.X11-unix/X$DISPLAY_NUM" ]]; then
-  echo "slate: Termux:X11 did not create its socket at :$DISPLAY_NUM" >&2
+  echo "brazo: Termux:X11 did not create its socket at :$DISPLAY_NUM" >&2
   exit 1
 fi
 
 am start --user 0 -n com.termux.x11/com.termux.x11.MainActivity >/dev/null 2>&1 || true
 
-echo "slate: starting $SLATE_DISTRO as $SLATE_USER (GPU=$SLATE_GPU_MODE)"
-proot-distro login "$SLATE_DISTRO" --user "$SLATE_USER" --shared-tmp -- \
-  env GPU_MODE="$SLATE_GPU_MODE" DISPLAY="$SLATE_DISPLAY" \
-  "/home/$SLATE_USER/.local/bin/start-awesome"
+echo "brazo: starting $BRAZO_DISTRO as $BRAZO_USER (GPU=$BRAZO_GPU_MODE)"
+proot-distro login "$BRAZO_DISTRO" --user "$BRAZO_USER" --shared-tmp -- \
+  env GPU_MODE="$BRAZO_GPU_MODE" DISPLAY="$BRAZO_DISPLAY" \
+  "/home/$BRAZO_USER/.local/bin/start-awesome"
 rc=$?
-echo "slate: session ended (exit $rc)"
+echo "brazo: session ended (exit $rc)"
 exit "$rc"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# slate: a lean Linux development desktop for unrooted Android tablets.
+# brazo: a lean Linux development desktop for unrooted Android tablets.
 set -Eeuo pipefail
 
 ROOT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -18,7 +18,7 @@ main() {
   parse_args "$@"
   detect_all
 
-  info "slate installer"
+  info "brazo installer"
   resolved_config
   echo
   print_detection
