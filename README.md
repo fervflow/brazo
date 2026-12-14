@@ -293,6 +293,8 @@ They use temporary directories and do not touch a real HOME.
 ## Safety
 
 - `proot` is not a security sandbox. The Termux app sandbox is the boundary.
+- `slate-packages` runs as root through `proot-distro login --user root`; it
+  installs only the catalog packages you select, but read the confirmation list.
 - `--no-sandbox` for VS Code/Chromium is required under proot; understand the
   trade-off before storing secrets in the guest.
 - `WRITE_SECURE_SETTINGS` is granted only to Termux:X11 for key interception.
