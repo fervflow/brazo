@@ -129,16 +129,18 @@ fi
 cat > "$BRAZO_CONFIG/rofi/config.rasi" <<'EOF'
 @theme "brazo"
 
-modi: "drun,run,window,ssh";
-terminal: "kitty";
-ssh-client: "ssh";
-show-icons: true;
-drun-display-format: "{name}";
-display-drun: "Apps";
-display-run: "Run";
-display-window: "Windows";
-display-ssh: "SSH";
-font: "JetBrainsMono Nerd Font 12";
+configuration {
+    modi: "drun,run,window,ssh";
+    terminal: "kitty";
+    ssh-client: "ssh";
+    show-icons: true;
+    drun-display-format: "{name}";
+    display-drun: "Apps";
+    display-run: "Run";
+    display-window: "Windows";
+    display-ssh: "SSH";
+    font: "JetBrainsMono Nerd Font 12";
+}
 EOF
 
 cat > "$BRAZO_CONFIG/brazo/session.env" <<EOF

@@ -189,6 +189,7 @@ check "Kitty and Xfce4-terminal are the base terminals" grep -q 'kitty xfce4-ter
 check "safe mode selects Xfce4-terminal" grep -q 'BRAZO_TERMINAL=xfce4-terminal' "$ROOT/payload/guest/start-awesome"
 check "llvmpipe path exports the terminal" grep -q 'export TERMINAL="\$BRAZO_TERMINAL"' "$ROOT/payload/guest/start-awesome"
 check "rofi has run/window/ssh modes" grep -q 'modi: "drun,run,window,ssh"' "$ROOT/payload/guest/setup-common.sh"
+check "rofi settings are in a configuration block" grep -q '^configuration {' "$ROOT/payload/guest/setup-common.sh"
 check "Nerd Font is installed" grep -q 'install_nerd_font' "$ROOT/payload/guest/setup-common.sh"
 check "Arch installs the Nerd Font package" grep -q 'ttf-jetbrains-mono-nerd' "$ROOT/payload/guest/setup-arch.sh"
 check "Debian installs the SVG pixbuf loader" grep -q 'librsvg2-common' "$ROOT/payload/guest/setup-debian.sh"
