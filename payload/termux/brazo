@@ -14,6 +14,8 @@ BRAZO_USER="${BRAZO_USER:-dev}"
 BRAZO_DPI="${BRAZO_DPI:-120}"
 BRAZO_GPU_MODE="${OVERRIDE_GPU_MODE:-${BRAZO_GPU_MODE:-auto}}"
 BRAZO_DISPLAY="${BRAZO_DISPLAY:-:0}"
+TMPDIR="${TMPDIR:-${PREFIX:-/data/data/com.termux/files/usr}/tmp}"
+export TMPDIR
 
 cleanup() {
   pkill -f com.termux.x11.CmdEntryPoint 2>/dev/null || true
