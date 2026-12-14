@@ -136,6 +136,10 @@ window {{
     padding: 12px;
 }}
 
+mainbox {{
+    background-color: @windowbg;
+}}
+
 textbox {{
     text-color: @fg;
 }}
@@ -146,14 +150,35 @@ listview {{
 }}
 
 element {{
+    background-color: @windowbg;
     padding: 10px;
     border-radius: 6px;
     text-color: @fg;
 }}
 
-element selected {{
+element normal.normal {{
+    background-color: @windowbg;
+    text-color: @fg;
+}}
+
+element alternate.normal {{
+    background-color: @windowbg;
+    text-color: @fg;
+}}
+
+element selected.normal {{
     background-color: @selectionbg;
     text-color: @selectionfg;
+}}
+
+element selected.active {{
+    background-color: @selectionbg;
+    text-color: @selectionfg;
+}}
+
+element-text {{
+    background-color: inherit;
+    text-color: inherit;
 }}
 
 element urgent {{

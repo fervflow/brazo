@@ -127,7 +127,7 @@ EOF
 fi
 
 cat > "$BRAZO_CONFIG/rofi/config.rasi" <<'EOF'
-@theme "brazo"
+@import "brazo.rasi"
 
 configuration {
     modi: "drun,run,window,ssh";

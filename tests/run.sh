@@ -190,6 +190,8 @@ check "safe mode selects Xfce4-terminal" grep -q 'BRAZO_TERMINAL=xfce4-terminal'
 check "llvmpipe path exports the terminal" grep -q 'export TERMINAL="\$BRAZO_TERMINAL"' "$ROOT/payload/guest/start-awesome"
 check "rofi has run/window/ssh modes" grep -q 'modi: "drun,run,window,ssh"' "$ROOT/payload/guest/setup-common.sh"
 check "rofi settings are in a configuration block" grep -q '^configuration {' "$ROOT/payload/guest/setup-common.sh"
+check "rofi imports the local theme" grep -q '@import "brazo.rasi"' "$ROOT/payload/guest/setup-common.sh"
+check "rofi rows inherit the dark background" grep -q 'element normal.normal' "$ROOT/payload/guest/theme-to-awesome.py"
 check "Nerd Font is installed" grep -q 'install_nerd_font' "$ROOT/payload/guest/setup-common.sh"
 check "Arch installs the Nerd Font package" grep -q 'ttf-jetbrains-mono-nerd' "$ROOT/payload/guest/setup-arch.sh"
 check "Debian installs the SVG pixbuf loader" grep -q 'librsvg2-common' "$ROOT/payload/guest/setup-debian.sh"
