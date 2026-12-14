@@ -118,4 +118,6 @@ if [[ $GPU_MODE == kgsl && $FALLBACK != 0 ]]; then
   exit "$rc"
 fi
 
+export BRAZO_TERMINAL
+export TERMINAL="$BRAZO_TERMINAL"
 exec dbus-run-session -- awesome
