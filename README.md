@@ -135,6 +135,11 @@ install.sh
   payload/themes/    Catppuccin, Latte, Everforest, Tokyo Night, Daybreak, Nightfall
 ```
 
+Non-obvious choices — wrapper launchers, rofi icons, KGSL/Mesa, removal policy,
+resolution and Termux:X11 limits — are recorded with their measurements in
+[docs/decisions.md](docs/decisions.md). Read that before changing a launcher or
+fallback, so the reason does not have to be rediscovered.
+
 The guest setup is split so a failure is easy to locate:
 
 - `setup-debian.sh` / `setup-arch.sh` — packages, user, locale.

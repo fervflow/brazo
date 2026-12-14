@@ -143,6 +143,14 @@ check "package menu rows are tab-separated" bash -c   "awk -F'\t' 'NF != 3 { exi
 check "package menu marks external rows" grep -q 'VS Code \[external\]' "$TMP/editor-rows"
 check "brazo-settings has help" bash "$ROOT/payload/guest/brazo-settings" --help >/dev/null
 check "brazo-mesa has help" bash "$ROOT/payload/guest/brazo-mesa" --help >/dev/null
+check "decision log exists" test -s "$ROOT/docs/decisions.md"
+check "decision log covers launcher wrappers" grep -q 'Kitty runs through a softpipe wrapper' "$ROOT/docs/decisions.md"
+check "decision log covers Helium" grep -q 'Helium has a proot wrapper' "$ROOT/docs/decisions.md"
+check "decision log covers rofi icons" grep -q 'Rofi icons are disabled' "$ROOT/docs/decisions.md"
+check "decision log covers KGSL/Mesa" grep -q 'lfdevs Mesa overlay is used for KGSL' "$ROOT/docs/decisions.md"
+check "README links the decision log" grep -q 'docs/decisions.md' "$ROOT/README.md"
+check "architecture links the decision log" grep -q 'decisions.md' "$ROOT/docs/architecture.md"
+check "agent notes link the decision log" grep -q 'docs/decisions.md' "$ROOT/AGENTS.md"
 
 settings_home="$TMP/settings-home"
 fakebin="$TMP/fakebin"

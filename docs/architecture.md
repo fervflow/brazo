@@ -34,6 +34,9 @@ Termux (Android)
       packages.tsv               optional app catalog
 ```
 
+The non-obvious choices and their measured trade-offs are in
+[decisions.md](decisions.md).
+
 ## Phases
 
 1. **preflight** — Termux, ARM64, API, page size, free space, X11 app, proot,
