@@ -106,13 +106,13 @@ The guest uses `PULSE_SERVER=tcp:127.0.0.1:4713`.
 
 ### Clipboard
 
-`termux-x11-preference "clipboardEnable"="true"`. Test with `xclip`; text only.
+`termux-x11-preference "clipboardEnable:true"`. Test with `xclip`; text only.
 
 ### Super/Esc still go to Android
 
 ```bash
 adb shell pm grant com.termux.x11 android.permission.WRITE_SECURE_SETTINGS
-termux-x11-preference "enableAccessibilityServiceAutomatically"="true"
+termux-x11-preference "enableAccessibilityServiceAutomatically:true"
 ```
 
 Service name if enabling manually:

@@ -339,20 +339,20 @@ EOF
 
   if have termux-x11-preference; then
     local prefs=(
-      "displayResolutionMode=exact"
-      "displayResolutionExact=$RESOLUTION"
-      "displayScale=100"
-      "fullscreen=true"
-      "forceOrientation=landscape"
-      "screenIdleTimeout=never"
-      "touchMode=2"
-      "pointerCapture=false"
-      "clipboardEnable=true"
-      "showAdditionalKbd=true"
-      "adjustHeightForEK=false"
-      "ekbarPosition=bottom"
-      "preferScancodes=true"
-      "enableAccessibilityServiceAutomatically=true"
+      "displayResolutionMode:exact"
+      "displayResolutionExact:$RESOLUTION"
+      "displayScale:100"
+      "fullscreen:true"
+      "forceOrientation:landscape"
+      "screenIdleTimeout:never"
+      "touchMode:2"
+      "pointerCapture:false"
+      "clipboardEnable:true"
+      "showAdditionalKbd:true"
+      "adjustHeightForEK:false"
+      "ekbarPosition:bottom"
+      "preferScancodes:true"
+      "enableAccessibilityServiceAutomatically:true"
     )
     local pref
     for pref in "${prefs[@]}"; do
