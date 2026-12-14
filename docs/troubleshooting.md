@@ -43,6 +43,35 @@ type -a kitty
 It should show `~/.local/bin/kitty` or `/usr/local/bin/kitty` before
 `/usr/bin/kitty`. KGSL sessions keep the accelerated path.
 
+### Helium opens and closes immediately
+
+Helium's packaged desktop entry runs Chromium without the proot flags, so its
+sandbox fails and the window never appears. Brazo installs
+`/usr/local/bin/helium` and a user desktop entry that runs it. Reinstall Helium
+from **Brazo-Packages** after updating Brazo, or check manually:
+
+```bash
+grep '^Exec=' ~/.local/share/applications/helium.desktop
+```
+
+It should point at `/usr/local/bin/helium`. The wrapper adds `--no-sandbox` and
+`--disable-dev-shm-usage`; on KGSL it keeps GPU enabled, otherwise it adds
+`--disable-gpu`.
+
+### Rofi takes several seconds to open
+
+Rofi's icon lookup is very slow under proot. Brazo disables drun icons and shows
+the desktop comment instead; a cold start drops from about 3.5 s to 1.2 s. Check
+the generated config:
+
+```bash
+grep -E 'show-icons|drun-display-format' ~/.config/rofi/config.rasi
+```
+
+`show-icons` must be `false`. If you re-enable icons, expect the slow launch to
+return. Rofi's remaining startup cost is proot process/font loading; the desktop
+cache did not make a measurable difference in testing.
+
 ### The extra-keys bar is in the way
 
 It is hidden by default. To show or hide it:
@@ -138,13 +167,29 @@ termux-x11 :0 -ac -dpi 120 -legacy-drawing &
 
 ### `glxinfo` is llvmpipe in kgsl mode
 
+Stock Debian Mesa has no KGSL backend, even when `/dev/kgsl-3d0` is readable.
+Check whether the overlay is installed:
+
 ```bash
-ls -l /dev/kgsl-3d0
-MESA_LOADER_DRIVER_OVERRIDE=kgsl glxinfo -B
-ldconfig
+brazo-mesa --status
 ```
 
-If it still falls back, use `Brazo-SAFE`; KGSL is not working on this boot.
+Install it from **Brazo-Packages → system → Mesa KGSL overlay**, or:
+
+```bash
+brazo-mesa --install
+```
+
+Then restart Brazo. A working result looks like:
+
+```text
+OpenGL renderer string: Adreno (TM) 810
+Accelerated: yes
+```
+
+The overlay is a pinned Mesa 27 development build. Remove it with
+`brazo-mesa --remove`, which reinstalls the distribution Mesa packages. If KGSL
+is still unstable, use `Brazo-SAFE`; the session starts in llvmpipe.
 
 ### Tearing / flicker
 

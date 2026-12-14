@@ -16,6 +16,7 @@ Termux (Android)
       brazo-theme                palette switcher
       brazo-settings             theme/wallpaper picker
       brazo-packages             optional package installer/remover
+      brazo-mesa                 KGSL Mesa overlay installer/remover
     /home/<user>/.local/bin/
       start-awesome              GPU policy + session
       brazo-theme                palette switcher

@@ -54,6 +54,7 @@ install -d "$BRAZO_THEME_ROOT" /usr/local/share/brazo /usr/local/bin
 cp -a "$BRAZO_PAYLOAD/themes/." "$BRAZO_THEME_ROOT/"
 install -m 0644 "$BRAZO_PAYLOAD/guest/packages.tsv" /usr/local/share/brazo/packages.tsv
 install -m 0644 "$BRAZO_PAYLOAD/guest/code-wrapper" /usr/local/share/brazo/code-wrapper
+install -m 0755 "$BRAZO_PAYLOAD/guest/helium-wrapper" /usr/local/share/brazo/helium-wrapper
 
 install -m 0755 "$BRAZO_PAYLOAD/guest/kitty-wrapper" "$BRAZO_BIN/kitty"
 install -m 0755 "$BRAZO_PAYLOAD/guest/kitty-wrapper" /usr/local/bin/kitty
@@ -62,6 +63,7 @@ install -m 0755 "$BRAZO_PAYLOAD/guest/brazo-theme" "$BRAZO_BIN/brazo-theme"
 install -m 0755 "$BRAZO_PAYLOAD/guest/brazo-theme" /usr/local/bin/brazo-theme
 install -m 0755 "$BRAZO_PAYLOAD/guest/brazo-settings" /usr/local/bin/brazo-settings
 install -m 0755 "$BRAZO_PAYLOAD/guest/brazo-packages" /usr/local/bin/brazo-packages
+install -m 0755 "$BRAZO_PAYLOAD/guest/brazo-mesa" /usr/local/bin/brazo-mesa
 install -m 0755 "$BRAZO_PAYLOAD/guest/brazo-doctor" "$BRAZO_BIN/brazo-doctor"
 install -m 0755 "$BRAZO_PAYLOAD/guest/theme-to-awesome.py" "$BRAZO_LIB/theme-to-awesome.py"
 install -m 0755 "$BRAZO_PAYLOAD/guest/configure-awesome.py" "$BRAZO_LIB/configure-awesome.py"
@@ -95,17 +97,44 @@ if [[ -n $CODE_BIN ]]; then
   sed "s|@CODE_BIN@|$CODE_BIN|" "$BRAZO_PAYLOAD/guest/code-wrapper" > "$BRAZO_BIN/code"
   chmod 0755 "$BRAZO_BIN/code"
   install -d -o "$BRAZO_USER" -g "$BRAZO_USER" "$BRAZO_HOME/.local/share/applications"
-  cat > "$BRAZO_HOME/.local/share/applications/code.desktop" <<EOF
+  rm -f "$BRAZO_HOME/.local/share/applications/code.desktop"
+  cat > "$BRAZO_HOME/.local/share/applications/com.microsoft.VSCode.desktop" <<EOF
 [Desktop Entry]
 Name=Visual Studio Code
 Comment=Code Editing. Redefined.
+GenericName=Text Editor
 Exec=$BRAZO_BIN/code %F
 Icon=vscode
 Type=Application
-Terminal=false
-Categories=Development;IDE;TextEditor;
-StartupWMClass=Code
+StartupNotify=false
+StartupWMClass=com.microsoft.VSCode
+Categories=TextEditor;Development;IDE;
+MimeType=application/x-code-workspace;
+Actions=new-empty-window;
+Keywords=vscode;
+
+[Desktop Action new-empty-window]
+Name=New Empty Window
+Exec=$BRAZO_BIN/code --new-window %F
+Icon=vscode
 EOF
+  cat > "$BRAZO_HOME/.local/share/applications/com.microsoft.VSCode.UrlHandler.desktop" <<EOF
+[Desktop Entry]
+Name=Visual Studio Code - URL Handler
+Comment=Code Editing. Redefined.
+GenericName=Text Editor
+Exec=$BRAZO_BIN/code --open-url %U
+Icon=vscode
+Type=Application
+NoDisplay=true
+StartupNotify=true
+Categories=Utility;TextEditor;Development;IDE;
+MimeType=x-scheme-handler/vscode;
+Keywords=vscode;
+EOF
+  chown "$BRAZO_USER:$BRAZO_USER" \
+    "$BRAZO_HOME/.local/share/applications/com.microsoft.VSCode.desktop" \
+    "$BRAZO_HOME/.local/share/applications/com.microsoft.VSCode.UrlHandler.desktop"
 fi
 
 if [[ ! -f $BRAZO_CONFIG/awesome/rc.lua ]]; then
@@ -151,8 +180,9 @@ configuration {
     modi: "drun,run,window,ssh";
     terminal: "kitty";
     ssh-client: "ssh";
-    show-icons: true;
-    drun-display-format: "{name}";
+    show-icons: false;
+    drun-match-fields: "name,generic,exec,categories,keywords,comment";
+    drun-display-format: "{name}  <span size='small' weight='light'>{comment}</span>";
     display-drun: "Apps";
     display-run: "Run";
     display-window: "Windows";

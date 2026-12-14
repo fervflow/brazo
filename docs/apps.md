@@ -69,6 +69,11 @@ extensions stay in the home directory unless you remove them yourself.
 Services are packages only. The guest has no systemd, so start Syncthing manually
 (`syncthing serve`) or from a user service of your own.
 
+The **system** category also contains **Mesa KGSL overlay**, the pinned lfdevs
+Mesa build that gives Adreno GPUs hardware OpenGL through `/dev/kgsl-3d0`.
+Install it there, then restart Brazo; `brazo-mesa --status` shows the active
+renderer. It is optional and removable; removal reinstalls distro Mesa.
+
 ## File managers
 
 | App | Debian | Arch ARM | Notes |
@@ -128,7 +133,7 @@ Xfce4-terminal exists for the rare case where Kitty’s GPU/IME path misbehaves.
 
 | App | Debian | Arch ARM | Notes |
 |---|---|---|---|
-| VS Code | external | external | The target editor. `brazo-packages` installs the official arm64 deb/tarball and creates the no-sandbox wrapper. |
+| VS Code | external | external | The target editor. `brazo-packages` installs the official arm64 deb/tarball, creates the no-sandbox wrapper, and shadows the packaged desktop entry so rofi shows one VS Code, not two. |
 | Neovim | `neovim` | `neovim` | Dotfiles fallback `EDITOR`; terminal-only. |
 | Helix | — | `helix` | Modal, built-in LSP; Arch only in the catalog. |
 | Micro | `micro` | `micro` | Simple modeless terminal editor. |
@@ -147,7 +152,7 @@ is a poor fit for proot.
 | Firefox | `firefox-esr` | `firefox` | Compatibility fallback; much higher memory in the 10-tab test. |
 | GNOME Web | `epiphany-browser` | `epiphany` | WebKitGTK, light, touch-friendly; fewer extensions. |
 | Falkon | `falkon` | `falkon` | QtWebEngine; light GUI, smaller ecosystem. |
-| Helium | external | external | Chromium + uBlock, beta 0.23.x; `brazo-packages` automates the Debian/Ubuntu arm64 apt repo; Arch AUR is manual. |
+| Helium | external | external | Chromium + uBlock, beta 0.23.x; `brazo-packages` automates the Debian/Ubuntu arm64 apt repo; Arch AUR is manual. It installs a `/usr/local/bin/helium` wrapper with the proot flags and a desktop entry that uses it. |
 
 10-tab memory benchmark from the research pass: Chromium ~975 MB, Helium
 ~1005 MB, Brave ~1023 MB, Firefox ~2.33 GB. Helium is close to Chromium, not a

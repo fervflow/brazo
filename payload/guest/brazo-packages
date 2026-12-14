@@ -172,6 +172,9 @@ external_installable() {
   case $1 in
     helium) [[ $DISTRO == debian ]] ;;
     vscode) return 0 ;;
+    mesa-kgsl)
+      [[ -x /usr/local/bin/brazo-mesa && -r /dev/kgsl-3d0 ]]
+      ;;
     *) return 1 ;;
   esac
 }
@@ -186,6 +189,9 @@ external_installed() {
       ;;
     opencode)
       [[ -n ${BRAZO_USER:-} && -x /home/$BRAZO_USER/.opencode/bin/opencode ]]
+      ;;
+    mesa-kgsl)
+      [[ -r /usr/local/share/brazo/mesa/overlay.list ]]
       ;;
     *) return 1 ;;
   esac
@@ -364,6 +370,8 @@ known_brazo_files() {
       if [[ -n ${BRAZO_USER:-} ]]; then
         printf '%s\n' "/home/$BRAZO_USER/.local/bin/code"
         printf '%s\n' "/home/$BRAZO_USER/.local/share/applications/code.desktop"
+        printf '%s\n' "/home/$BRAZO_USER/.local/share/applications/com.microsoft.VSCode.desktop"
+        printf '%s\n' "/home/$BRAZO_USER/.local/share/applications/com.microsoft.VSCode.UrlHandler.desktop"
       fi
       if [[ $DISTRO == arch ]]; then
         printf '%s\n' /opt/VSCode-linux-arm64
@@ -372,6 +380,10 @@ known_brazo_files() {
     helium)
       printf '%s\n' /usr/share/keyrings/helium.gpg
       printf '%s\n' /etc/apt/sources.list.d/helium.list
+      printf '%s\n' /usr/local/bin/helium
+      if [[ -n ${BRAZO_USER:-} ]]; then
+        printf '%s\n' "/home/$BRAZO_USER/.local/share/applications/helium.desktop"
+      fi
       ;;
     opencode)
       if [[ -n ${BRAZO_USER:-} ]]; then
@@ -430,20 +442,51 @@ install_code_wrapper() {
   reset_manifest vscode
   sed "s|@CODE_BIN@|$code_bin|" "$wrapper" > "$home/.local/bin/code"
   chmod 0755 "$home/.local/bin/code"
-  cat > "$home/.local/share/applications/code.desktop" <<EOF
+  # One launcher only: shadow the packaged com.microsoft.VSCode.desktop with a
+  # user copy that runs the no-sandbox wrapper. The old code.desktop entry was
+  # a second, duplicate VS Code entry in rofi.
+  rm -f -- "$home/.local/share/applications/code.desktop"
+  cat > "$home/.local/share/applications/com.microsoft.VSCode.desktop" <<EOF
 [Desktop Entry]
 Name=Visual Studio Code
 Comment=Code Editing. Redefined.
+GenericName=Text Editor
 Exec=$home/.local/bin/code %F
 Icon=vscode
 Type=Application
-Terminal=false
-Categories=Development;IDE;TextEditor;
-StartupWMClass=Code
+StartupNotify=false
+StartupWMClass=com.microsoft.VSCode
+Categories=TextEditor;Development;IDE;
+MimeType=application/x-code-workspace;
+Actions=new-empty-window;
+Keywords=vscode;
+
+[Desktop Action new-empty-window]
+Name=New Empty Window
+Exec=$home/.local/bin/code --new-window %F
+Icon=vscode
 EOF
-  chown "$user:$user" "$home/.local/bin/code" "$home/.local/share/applications/code.desktop"
+  cat > "$home/.local/share/applications/com.microsoft.VSCode.UrlHandler.desktop" <<EOF
+[Desktop Entry]
+Name=Visual Studio Code - URL Handler
+Comment=Code Editing. Redefined.
+GenericName=Text Editor
+Exec=$home/.local/bin/code --open-url %U
+Icon=vscode
+Type=Application
+NoDisplay=true
+StartupNotify=true
+Categories=Utility;TextEditor;Development;IDE;
+MimeType=x-scheme-handler/vscode;
+Keywords=vscode;
+EOF
+  chown "$user:$user" \
+    "$home/.local/bin/code" \
+    "$home/.local/share/applications/com.microsoft.VSCode.desktop" \
+    "$home/.local/share/applications/com.microsoft.VSCode.UrlHandler.desktop"
   record_brazo_file vscode "$home/.local/bin/code"
-  record_brazo_file vscode "$home/.local/share/applications/code.desktop"
+  record_brazo_file vscode "$home/.local/share/applications/com.microsoft.VSCode.desktop"
+  record_brazo_file vscode "$home/.local/share/applications/com.microsoft.VSCode.UrlHandler.desktop"
 }
 
 install_helium() {
@@ -462,6 +505,37 @@ install_helium() {
   record_brazo_file helium "$list"
   apt-get update
   DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends helium-bin
+  install -m 0755 /usr/local/share/brazo/helium-wrapper /usr/local/bin/helium
+  record_brazo_file helium /usr/local/bin/helium
+  if [[ -n ${BRAZO_USER:-} ]]; then
+    local home="/home/$BRAZO_USER"
+    install -d -o "$BRAZO_USER" -g "$BRAZO_USER" "$home/.local/share/applications"
+    cat > "$home/.local/share/applications/helium.desktop" <<EOF
+[Desktop Entry]
+Version=1.0
+Name=Helium
+GenericName=Web Browser
+Comment=Access the Internet
+Exec=/usr/local/bin/helium %U
+Icon=helium
+Terminal=false
+Type=Application
+Categories=Network;WebBrowser;
+StartupNotify=true
+StartupWMClass=helium
+Actions=new-window;new-private-window;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=/usr/local/bin/helium
+
+[Desktop Action new-private-window]
+Name=New Incognito Window
+Exec=/usr/local/bin/helium --incognito
+EOF
+    chown "$BRAZO_USER:$BRAZO_USER" "$home/.local/share/applications/helium.desktop"
+    record_brazo_file helium "$home/.local/share/applications/helium.desktop"
+  fi
 }
 
 install_vscode() {
@@ -488,6 +562,7 @@ install_external() {
   case $1 in
     helium) install_helium ;;
     vscode) install_vscode ;;
+    mesa-kgsl) brazo-mesa --install ;;
     *) return 1 ;;
   esac
 }
@@ -505,7 +580,9 @@ remove_vscode() {
   esac
   if [[ -n ${BRAZO_USER:-} ]]; then
     rm -f -- "/home/$BRAZO_USER/.local/bin/code" \
-      "/home/$BRAZO_USER/.local/share/applications/code.desktop"
+      "/home/$BRAZO_USER/.local/share/applications/code.desktop" \
+      "/home/$BRAZO_USER/.local/share/applications/com.microsoft.VSCode.desktop" \
+      "/home/$BRAZO_USER/.local/share/applications/com.microsoft.VSCode.UrlHandler.desktop"
   fi
 }
 
@@ -513,7 +590,11 @@ remove_helium() {
   if installed helium-bin; then
     DEBIAN_FRONTEND=noninteractive apt-get purge -y --auto-remove -- helium-bin
   fi
-  rm -f -- /usr/share/keyrings/helium.gpg /etc/apt/sources.list.d/helium.list
+  rm -f -- /usr/share/keyrings/helium.gpg /etc/apt/sources.list.d/helium.list \
+    /usr/local/bin/helium
+  if [[ -n ${BRAZO_USER:-} ]]; then
+    rm -f -- "/home/$BRAZO_USER/.local/share/applications/helium.desktop"
+  fi
 }
 
 remove_opencode() {
@@ -530,6 +611,7 @@ remove_external() {
     vscode) remove_vscode ;;
     helium) remove_helium ;;
     opencode) remove_opencode ;;
+    mesa-kgsl) brazo-mesa --remove ;;
     *) echo "brazo-packages: no automated uninstaller for $1" >&2 ;;
   esac
 }
@@ -604,6 +686,7 @@ confirm_and_install() {
 
 confirm_and_remove() {
   local line id label pkg kind p first
+  local mesa_overlay=0
   local -a ids=() ext=() repo_pkgs=() external_pkgs=() sim_pkgs=() removal=() parts=()
   local -A seen_pkg=()
 
@@ -612,6 +695,7 @@ confirm_and_remove() {
     ids+=("$id")
     if [[ $kind == external ]]; then
       ext+=("$id")
+      [[ $id == mesa-kgsl ]] && mesa_overlay=1
       continue
     fi
     IFS=',' read -r -a parts <<<"$pkg"
@@ -773,6 +857,15 @@ confirm_and_remove() {
     for p in "${brazo_files[@]}"; do
       printf '  %s\n' "$p"
     done
+  fi
+
+  if (( mesa_overlay )); then
+    local mesa_count=0
+    if [[ -r /usr/local/share/brazo/mesa/overlay.list ]]; then
+      mesa_count=$(wc -l < /usr/local/share/brazo/mesa/overlay.list)
+    fi
+    echo
+    printf 'Mesa overlay files replaced: %s; distro Mesa packages reinstalled.\n' "$mesa_count"
   fi
 
   if (( shared_count > 0 )); then

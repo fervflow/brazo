@@ -1,0 +1,211 @@
+#!/bin/bash
+# brazo-mesa: install or remove the lfdevs Mesa overlay for KGSL/Adreno.
+#
+# The stock Debian Mesa build cannot use Android's KGSL device, so every GL
+# client falls back to llvmpipe. This overlay adds the Freedreno KGSL backend.
+# It is a pinned development build; remove it to return to distro Mesa.
+set -Eeuo pipefail
+export LC_ALL=C
+
+RELEASE="mesa-27.0.0-devel-20261129-r1"
+MESA_VERSION="${RELEASE#mesa-}"
+BASE_URL="https://github.com/lfdevs/mesa-for-android-container/releases/download/$RELEASE"
+DATA_DIR="/usr/local/share/brazo/mesa"
+FILE_LIST="$DATA_DIR/overlay.list"
+RELEASE_FILE="$DATA_DIR/release"
+WORKDIR=""
+MODE=status
+
+usage() {
+  cat <<'EOF'
+Usage: brazo-mesa [--install|--remove|--status]
+
+  --install  download, verify and extract the pinned Mesa KGSL overlay
+  --remove   remove the overlay and reinstall the distribution Mesa packages
+  --status   show whether the overlay is installed and which renderer is active
+
+The overlay is only useful on Adreno devices that expose /dev/kgsl-3d0.
+It downloads about 12 MB and replaces Mesa userspace files under /usr.
+EOF
+}
+
+cleanup() {
+  if [[ -n $WORKDIR && -d $WORKDIR ]]; then
+    rm -rf -- "$WORKDIR"
+  fi
+}
+trap cleanup EXIT
+
+while (( $# )); do
+  case $1 in
+    --install|-i) MODE=install ;;
+    --remove|-r) MODE=remove ;;
+    --status|-s) MODE=status ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "brazo-mesa: unknown option $1" >&2; usage >&2; exit 2 ;;
+  esac
+  shift
+done
+
+if [[ -r /etc/os-release ]]; then
+  # shellcheck disable=SC1091
+  . /etc/os-release
+fi
+
+choose_asset() {
+  ASSET=""
+  SHA=""
+  case " ${ID:-} ${ID_LIKE:-} " in
+    *" arch "*)
+      ASSET="mesa-for-android-container_${MESA_VERSION}_archlinux_arm64.tar"
+      SHA="30e9725fcb2ba353c359182716a8e0a3f468e0f99b099a74a09e4360f0bcd8d3"
+      ;;
+    *" debian "*)
+      case ${VERSION_CODENAME:-} in
+        trixie)
+          ASSET="mesa-for-android-container_${MESA_VERSION}_debian_trixie_arm64.tar.gz"
+          SHA="138fe238957512eeeffaff09035190462cf23cc65f6185bd50b0a5005dac9370"
+          ;;
+        testing|forky)
+          ASSET="mesa-for-android-container_${MESA_VERSION}_debian_testing_arm64.tar.gz"
+          SHA="7960b81c0d5ffdc444189987619f90a864573ff713a89ae25f9682b133ac9951"
+          ;;
+        *)
+          if [[ ${VERSION_ID:-} == 13 ]]; then
+            ASSET="mesa-for-android-container_${MESA_VERSION}_debian_trixie_arm64.tar.gz"
+            SHA="138fe238957512eeeffaff09035190462cf23cc65f6185bd50b0a5005dac9370"
+          fi
+          ;;
+      esac
+      ;;
+  esac
+  [[ -n $ASSET && -n $SHA ]]
+}
+
+require_root() {
+  if [[ ${EUID:-$(id -u)} -ne 0 ]]; then
+    echo "brazo-mesa: run as root (or through the Termux root wrapper)" >&2
+    exit 1
+  fi
+}
+
+mesa_renderer() {
+  [[ -n ${DISPLAY:-} ]] || return 1
+  command -v glxinfo >/dev/null 2>&1 || return 1
+  MESA_LOADER_DRIVER_OVERRIDE=kgsl glxinfo -B 2>/dev/null |
+    sed -n 's/^OpenGL renderer string: //p' | head -n1
+}
+
+status() {
+  if [[ -r $FILE_LIST ]]; then
+    printf 'overlay: installed (%s)\n' "$(cat "$RELEASE_FILE" 2>/dev/null || echo unknown)"
+    printf 'files: %s\n' "$(wc -l < "$FILE_LIST")"
+  else
+    echo "overlay: not installed"
+  fi
+  if [[ -r /dev/kgsl-3d0 ]]; then
+    echo "kgsl: available"
+  else
+    echo "kgsl: not available"
+  fi
+  local renderer
+  renderer=$(mesa_renderer || true)
+  if [[ -n $renderer ]]; then
+    printf 'renderer: %s\n' "$renderer"
+  elif [[ -n ${DISPLAY:-} ]]; then
+    echo "renderer: kgsl unavailable"
+  fi
+}
+
+install_overlay() {
+  require_root
+  choose_asset || {
+    echo "brazo-mesa: unsupported distribution (${ID:-unknown} ${VERSION_CODENAME:-})" >&2
+    exit 1
+  }
+  if [[ ! -r /dev/kgsl-3d0 ]]; then
+    echo "brazo-mesa: /dev/kgsl-3d0 is missing; KGSL acceleration is not available" >&2
+    exit 1
+  fi
+
+  WORKDIR=$(mktemp -d "${TMPDIR:-/tmp}/brazo-mesa.XXXXXX")
+  local archive="$WORKDIR/$ASSET"
+  local url="$BASE_URL/$ASSET"
+  echo "brazo-mesa: downloading $ASSET"
+  curl -fL --retry 3 --connect-timeout 15 -o "$archive" "$url"
+  echo "$SHA  $archive" | sha256sum -c -
+
+  mkdir -p "$WORKDIR/root"
+  tar -xf "$archive" -C "$WORKDIR/root"
+  (cd "$WORKDIR/root" && find . \( -type f -o -type l \) -printf '%P\n' |
+    sed 's|^|/|' | sort) > "$WORKDIR/new.list"
+  if ! awk '!/^\/usr\// { exit 1 }' "$WORKDIR/new.list"; then
+    echo "brazo-mesa: refusing an archive with files outside /usr" >&2
+    exit 1
+  fi
+
+  if [[ -r $FILE_LIST ]]; then
+    cp "$FILE_LIST" "$WORKDIR/old.list"
+  else
+    : > "$WORKDIR/old.list"
+  fi
+
+  tar -xf "$archive" -C /
+  while IFS= read -r old; do
+    [[ $old == /usr/* ]] || continue
+    grep -qxF -- "$old" "$WORKDIR/new.list" || rm -f -- "$old"
+  done < "$WORKDIR/old.list"
+
+  install -d -m 0755 "$DATA_DIR"
+  install -m 0644 "$WORKDIR/new.list" "$FILE_LIST"
+  printf '%s\n' "$RELEASE" > "$RELEASE_FILE"
+  ldconfig
+  echo "brazo-mesa: installed $(wc -l < "$FILE_LIST") files"
+  status
+}
+
+remove_overlay() {
+  require_root
+  if [[ ! -r $FILE_LIST ]]; then
+    echo "brazo-mesa: overlay is not installed"
+    return 0
+  fi
+
+  local file
+  while IFS= read -r file; do
+    [[ $file == /usr/* ]] || continue
+    rm -f -- "$file"
+  done < "$FILE_LIST"
+
+  echo "brazo-mesa: reinstalling distribution Mesa packages"
+  case " ${ID:-} ${ID_LIKE:-} " in
+    *" arch "*)
+      local -a packages=(mesa)
+      if pacman -Q vulkan-freedreno >/dev/null 2>&1; then
+        packages+=(vulkan-freedreno)
+      fi
+      pacman -S --needed --noconfirm -- "${packages[@]}"
+      ;;
+    *" debian "*)
+      apt-get update
+      DEBIAN_FRONTEND=noninteractive apt-get install -y --reinstall \
+        libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 \
+        mesa-libgallium mesa-vulkan-drivers
+      ;;
+    *)
+      echo "brazo-mesa: unsupported distribution (${ID:-unknown})" >&2
+      return 1
+      ;;
+  esac
+
+  rm -f -- "$FILE_LIST" "$RELEASE_FILE"
+  rmdir -- "$DATA_DIR" 2>/dev/null || true
+  ldconfig
+  echo "brazo-mesa: removed the overlay"
+}
+
+case $MODE in
+  status) status ;;
+  install) install_overlay ;;
+  remove) remove_overlay ;;
+esac

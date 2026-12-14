@@ -157,6 +157,22 @@ The guest setup is split so a failure is easy to locate:
 The chosen mode is written to `$XDG_RUNTIME_DIR/gpu-mode` and logged to
 `~/brazo-session.log`. `Brazo-SAFE` forces llvmpipe.
 
+Stock Debian Mesa has no KGSL backend, so `auto` stays on llvmpipe even when
+`/dev/kgsl-3d0` exists. Install the pinned lfdevs Mesa overlay from
+**Brazo-Packages → system → Mesa KGSL overlay**, or as root inside the guest:
+
+```bash
+brazo-mesa --install   # Mesa 27 with Freedreno KGSL; Adreno 8xx supported
+brazo-mesa --status    # overlay version and active renderer
+brazo-mesa --remove    # delete overlay, reinstall distro Mesa
+```
+
+The overlay is only useful for Adreno devices with `/dev/kgsl-3d0`; it
+downloads about 12 MB, is checksum-verified, and is pinned to a tested release.
+Once installed, the next Brazo session selects KGSL automatically. Kitty then
+uses its normal GPU path; the softpipe wrapper remains only for llvmpipe or safe
+sessions.
+
 If your Adreno 810 is clean for a day, set `BRAZO_GPU_MODE=kgsl` in
 `~/.config/brazo/config` (Termux side). For a manual guest launch, setting
 `BRAZO_GPU_MODE` in `~/.config/brazo/session.env` is used when the host does not
@@ -222,7 +238,11 @@ menus without starting the graphical session.
 - Tapping **Brazo** while it is running foregrounds the existing session; it does not start a second proot/X server. Termux:Widget still creates a short-lived terminal tab per tap.
 - `Alt+r` opens rofi. HyperOS reserves `Alt+D` for the keyboard, so `Alt+d`
   may not reach X; both bindings exist.
+- Rofi icons are disabled in the generated config. Icon lookup was the dominant
+  launch cost under proot (about 3.5 s with icons versus 1.2 s without); entries
+  show their desktop **Comment** instead.
 - Kitty is installed through a wrapper. In llvmpipe sessions it selects Mesa **softpipe**; Kitty dies with `SIGILL` on llvmpipe under proot. KGSL uses the normal GPU path.
+- Helium runs through a `/usr/local/bin/helium` wrapper that adds the proot-safe Chromium flags; its desktop entry points at that wrapper. Without it, rofi starts the packaged binary and the sandbox failure looks like a silent browser crash.
 - **Brazo Settings** is in rofi, so the theme/wallpaper menu no longer needs a manually opened terminal.
 - The Termux:X11 extra-keys bar is hidden by default (`showAdditionalKbd:false`).
   Use `termux-x11-preference showAdditionalKbd:true` to bring it back, or the

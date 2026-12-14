@@ -44,7 +44,7 @@ done < <(find "$ROOT" -path "$ROOT/.git" -prune -o -type f \
   \( -name '*.sh' -o -name 'brazo' -o -name 'brazo-safe' -o -name 'brazo-stop' \
      -o -name 'start-awesome' -o -name 'brazo-theme' -o -name 'brazo-doctor' \
      -o -name 'brazo-settings' -o -name 'brazo-packages' -o -name 'code-wrapper' \
-     -o -name 'kitty-wrapper' \
+     -o -name 'kitty-wrapper' -o -name 'helium-wrapper' -o -name 'brazo-mesa' \
      -o -name 'autostart.sh' -o -name 'setup-*' -o -name 'dev.sh' \) -print0)
 
 # --- python syntax ----------------------------------------------------------
@@ -142,6 +142,7 @@ BRAZO_CATALOG="$catalog" bash "$ROOT/payload/guest/brazo-packages" --dump editor
 check "package menu rows are tab-separated" bash -c   "awk -F'\t' 'NF != 3 { exit 1 }' '$TMP/editor-rows'"
 check "package menu marks external rows" grep -q 'VS Code \[external\]' "$TMP/editor-rows"
 check "brazo-settings has help" bash "$ROOT/payload/guest/brazo-settings" --help >/dev/null
+check "brazo-mesa has help" bash "$ROOT/payload/guest/brazo-mesa" --help >/dev/null
 
 settings_home="$TMP/settings-home"
 fakebin="$TMP/fakebin"
@@ -220,6 +221,17 @@ check "package removal cleans Brazo files" grep -q 'known_brazo_files' "$ROOT/pa
 check "package removal handles external apps" grep -q 'remove_external' "$ROOT/payload/guest/brazo-packages"
 check "package removal simulates dependency changes" grep -q 'parse_apt_removal' "$ROOT/payload/guest/brazo-packages"
 check "external menu rows keep an empty-field placeholder" grep -q '${pkg:--}' "$ROOT/payload/guest/brazo-packages"
+check "Helium is launched through a proot wrapper" grep -q 'no-sandbox' "$ROOT/payload/guest/helium-wrapper"
+check "Helium desktop uses the wrapper" grep -q 'Exec=/usr/local/bin/helium' "$ROOT/payload/guest/brazo-packages"
+check "VS Code shadows the packaged desktop entry" grep -q 'com.microsoft.VSCode.desktop' "$ROOT/payload/guest/brazo-packages"
+check "rofi icons are disabled for speed" grep -q 'show-icons: false' "$ROOT/payload/guest/setup-common.sh"
+check "rofi displays desktop comments" grep -q 'drun-display-format:.*{comment}' "$ROOT/payload/guest/setup-common.sh"
+check "rofi keybinding no longer forces icons" grep -q 'rofi -show drun") end' "$ROOT/payload/guest/configure-awesome.py"
+check_not "rofi keybinding does not use -show-icons" grep -q 'rofi -show drun -show-icons' "$ROOT/payload/guest/configure-awesome.py"
+check "Mesa overlay is checksummed" grep -q 'sha256sum -c' "$ROOT/payload/guest/brazo-mesa"
+check "Mesa overlay verifies KGSL" grep -q 'MESA_LOADER_DRIVER_OVERRIDE=kgsl' "$ROOT/payload/guest/brazo-mesa"
+check "Mesa overlay is installed by setup" grep -q '/usr/local/bin/brazo-mesa' "$ROOT/payload/guest/setup-common.sh"
+check "package catalog includes the Mesa overlay" grep -q '^system.*mesa-kgsl' "$ROOT/payload/guest/packages.tsv"
 check "Termux package wrapper passes the guest user" grep -q 'BRAZO_USER=' "$ROOT/payload/termux/brazo-packages"
 check "launcher defaults TMPDIR" grep -q 'TMPDIR="${TMPDIR:-${PREFIX:' "$ROOT/payload/termux/brazo"
 check "stop kills the container session" grep -q 'proot-distro kill "$BRAZO_DISTRO"' "$ROOT/payload/termux/brazo-stop"

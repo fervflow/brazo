@@ -18,9 +18,9 @@ from pathlib import Path
 
 KEY_BLOCK = """-- >>> brazo keybindings >>>
 globalkeys = gears.table.join(globalkeys,
-    awful.key({ modkey }, "d", function() awful.spawn("rofi -show drun -show-icons") end,
+    awful.key({ modkey }, "d", function() awful.spawn("rofi -show drun") end,
               { description = "app launcher (rofi)", group = "launcher" }),
-    awful.key({ modkey }, "r", function() awful.spawn("rofi -show drun -show-icons") end,
+    awful.key({ modkey }, "r", function() awful.spawn("rofi -show drun") end,
               { description = "app launcher (Alt+r)", group = "launcher" }),
     awful.key({ modkey, "Shift" }, "d", function() awful.spawn("rofi -show run") end,
               { description = "run command", group = "launcher" }),

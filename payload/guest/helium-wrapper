@@ -1,0 +1,10 @@
+#!/bin/bash
+# Helium wrapper for proot: Chromium's sandbox cannot work here.
+# KGSL keeps the normal GPU path; software sessions disable GPU to avoid
+# Chromium's GPU-process failures on llvmpipe.
+set -u
+flags=(--no-sandbox --disable-dev-shm-usage)
+if [[ ${GPU_MODE:-} != kgsl && ${MESA_LOADER_DRIVER_OVERRIDE:-} != kgsl ]]; then
+  flags+=(--disable-gpu)
+fi
+exec /opt/helium/helium-wrapper "${flags[@]}" "$@"
