@@ -11,7 +11,7 @@ set -Eeuo pipefail
 : "${BRAZO_WITH_DEV:=1}"
 
 export BRAZO_USER BRAZO_DISTRO BRAZO_PROFILE BRAZO_RESOLUTION BRAZO_DPI BRAZO_GPU_MODE BRAZO_WITH_DEV
-export BRAZO_PAYLOAD=/tmp/brazo-payload
+export BRAZO_PAYLOAD=/opt/brazo-payload
 export BRAZO_HOME="/home/$BRAZO_USER"
 
 if [[ ! -d $BRAZO_PAYLOAD/guest || ! -d $BRAZO_PAYLOAD/themes ]]; then

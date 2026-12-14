@@ -217,9 +217,10 @@ stage_payload() {
   else
     printf '%s[plan]%s tar -C %q -czf %q guest themes\n' "$C_DIM" "$C_RESET" "$ROOT_DIR/payload" "$tar"
   fi
-  run proot-distro copy "$tar" "$NAME:/tmp/brazo-payload.tar.gz"
-  run proot-distro login "$NAME" --user root -- mkdir -p /tmp/brazo-payload
-  run proot-distro login "$NAME" --user root -- tar -xzf /tmp/brazo-payload.tar.gz -C /tmp/brazo-payload
+  run proot-distro copy "$tar" "$NAME:/opt/brazo-payload.tar.gz"
+  run proot-distro login "$NAME" --user root -- mkdir -p /opt/brazo-payload
+  run proot-distro login "$NAME" --user root -- tar -xzf /opt/brazo-payload.tar.gz -C /opt/brazo-payload
+  run proot-distro login "$NAME" --user root -- rm -f /opt/brazo-payload.tar.gz
 }
 
 phase_guest() {
@@ -238,7 +239,7 @@ phase_guest() {
   )
 
   run proot-distro login "$NAME" --user root --shared-tmp -- env "${envs[@]}" \
-    /bin/bash /tmp/brazo-payload/guest/setup.sh
+    /bin/bash /opt/brazo-payload/guest/setup.sh
 
   ok "guest base ready"
 }
@@ -251,8 +252,8 @@ phase_dev() {
 
   info "Developer toolchain (mise, Playwright, opencode)"
   run_guest_shell "$USER_NAME" \
-    "BRAZO_PROFILE=$PROFILE /bin/bash /tmp/brazo-payload/guest/dev.sh" \
-    || warn "developer toolchain reported a problem; rerun /tmp/brazo-payload/guest/dev.sh in the guest"
+    "BRAZO_PROFILE=$PROFILE /bin/bash /opt/brazo-payload/guest/dev.sh" \
+    || warn "developer toolchain reported a problem; rerun /opt/brazo-payload/guest/dev.sh in the guest"
 
   ok "developer toolchain phase finished"
 }
