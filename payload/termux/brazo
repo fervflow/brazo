@@ -17,9 +17,37 @@ BRAZO_DISPLAY="${BRAZO_DISPLAY:-:0}"
 TMPDIR="${TMPDIR:-${PREFIX:-/data/data/com.termux/files/usr}/tmp}"
 export TMPDIR
 
+session_running() {
+  pgrep -f '/home/.*/\.local/bin/start-awesome' >/dev/null 2>&1 &&
+    pgrep -f 'termux-x11 com.termux.x11' >/dev/null 2>&1
+}
+
+# Tapping Brazo while it is already running should foreground the existing
+# session, not start a second proot/X server.
+if session_running; then
+  am start --user 0 -n com.termux.x11/com.termux.x11.MainActivity >/dev/null 2>&1 || true
+  echo "brazo: session already running; bringing Termux:X11 forward"
+  exit 0
+fi
+
+lock_dir="${XDG_CACHE_HOME:-$HOME/.cache}/brazo"
+lock="$lock_dir/launcher.lock"
+mkdir -p "$lock_dir"
+if [[ -r $lock ]]; then
+  lock_pid=$(cat "$lock" 2>/dev/null || true)
+  if [[ $lock_pid =~ ^[0-9]+$ ]] && kill -0 "$lock_pid" 2>/dev/null; then
+    am start --user 0 -n com.termux.x11/com.termux.x11.MainActivity >/dev/null 2>&1 || true
+    echo "brazo: startup already in progress"
+    exit 0
+  fi
+fi
+printf '%s\n' "$$" > "$lock"
+
 cleanup() {
+  rm -f "$lock"
+  proot-distro kill "$BRAZO_DISTRO" >/dev/null 2>&1 || true
   pkill -f com.termux.x11.CmdEntryPoint 2>/dev/null || true
-  pkill -f termux-x11 2>/dev/null || true
+  pkill -f 'termux-x11 com.termux.x11' 2>/dev/null || true
   pulseaudio --kill 2>/dev/null || true
   termux-wake-unlock 2>/dev/null || true
 }
@@ -27,27 +55,38 @@ trap cleanup EXIT INT TERM
 
 termux-wake-lock 2>/dev/null || true
 
+# A previous session can leave the single Termux:X11 server alive even after
+# the Android activity is gone. Stop it and wait before starting the next one.
+proot-distro kill "$BRAZO_DISTRO" >/dev/null 2>&1 || true
 pkill -f com.termux.x11.CmdEntryPoint 2>/dev/null || true
-pkill -x termux-x11 2>/dev/null || true
+pkill -f 'termux-x11 com.termux.x11' 2>/dev/null || true
 pulseaudio --kill 2>/dev/null || true
-sleep 1
+for _ in $(seq 1 25); do
+  pgrep -f 'termux-x11 com.termux.x11' >/dev/null 2>&1 || break
+  sleep 0.2
+done
+rm -f "$TMPDIR/.X11-unix/X${BRAZO_DISPLAY#:}" "$TMPDIR/.X0-lock"
 
 pulseaudio --start --exit-idle-time=-1 >/dev/null 2>&1 || true
 pactl load-module module-native-protocol-tcp \
   auth-ip-acl=127.0.0.1 auth-anonymous=1 >/dev/null 2>&1 || true
 
-termux-x11 "$BRAZO_DISPLAY" -ac -dpi "$BRAZO_DPI" >/dev/null 2>&1 &
-DISPLAY_NUM=${BRAZO_DISPLAY#:}
-for _ in $(seq 1 60); do
-  [[ -S "$TMPDIR/.X11-unix/X$DISPLAY_NUM" ]] && break
-  sleep 0.5
-done
-if [[ ! -S "$TMPDIR/.X11-unix/X$DISPLAY_NUM" ]]; then
-  echo "brazo: Termux:X11 did not create its socket at :$DISPLAY_NUM" >&2
+x11_log="$HOME/brazo-x11.log"
+: > "$x11_log"
+termux-x11 "$BRAZO_DISPLAY" -ac -dpi "$BRAZO_DPI" >"$x11_log" 2>&1 &
+x11_pid=$!
+
+# Start the viewer before waiting. On recent Termux:X11 builds the socket may
+# be abstract, so a missing $TMPDIR/.X11-unix/X0 file is not proof of failure.
+sleep 0.5
+am start --user 0 -n com.termux.x11/com.termux.x11.MainActivity >/dev/null 2>&1 || true
+sleep 1
+
+if ! kill -0 "$x11_pid" 2>/dev/null; then
+  echo "brazo: Termux:X11 failed to start" >&2
+  tail -20 "$x11_log" >&2 || true
   exit 1
 fi
-
-am start --user 0 -n com.termux.x11/com.termux.x11.MainActivity >/dev/null 2>&1 || true
 
 echo "brazo: starting $BRAZO_DISTRO as $BRAZO_USER (GPU=$BRAZO_GPU_MODE)"
 proot-distro login "$BRAZO_DISTRO" --user "$BRAZO_USER" --shared-tmp -- \

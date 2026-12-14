@@ -14,8 +14,10 @@ BRAZO_TEST_MODE=1 ./install.sh --dry-run --profile lean --user dev --distro debi
 
 ### Mod shortcuts trigger Android
 
-Brazo uses **left Alt** as Awesome’s `modkey` (`Mod1`). If Super still reaches
-Android, check that `dexMetaKeyCapture:true` and `filterOutWinkey:true` are set:
+Brazo uses **left Alt** as Awesome’s `modkey` (`Mod1`). Use `Alt+r` for rofi;
+HyperOS reserves `Alt+D` for the on-screen keyboard, so `Alt+d` may not reach X.
+If Super still reaches Android, check that `dexMetaKeyCapture:true` and
+`filterOutWinkey:true` are set:
 
 ```bash
 termux-x11-preference list | grep -E 'dexMetaKeyCapture|filterOutWinkey'

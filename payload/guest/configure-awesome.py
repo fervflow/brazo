@@ -20,6 +20,8 @@ KEY_BLOCK = """-- >>> brazo keybindings >>>
 globalkeys = gears.table.join(globalkeys,
     awful.key({ modkey }, "d", function() awful.spawn("rofi -show drun -show-icons") end,
               { description = "app launcher (rofi)", group = "launcher" }),
+    awful.key({ modkey }, "r", function() awful.spawn("rofi -show drun -show-icons") end,
+              { description = "app launcher (Alt+r)", group = "launcher" }),
     awful.key({ modkey, "Shift" }, "d", function() awful.spawn("rofi -show run") end,
               { description = "run command", group = "launcher" }),
     awful.key({ modkey, "Shift" }, "w", function() awful.spawn("rofi -show window") end,

@@ -210,6 +210,8 @@ menus without starting the graphical session.
 ## Keyboard and Termux:X11
 
 - **Mod is left Alt (`Mod1`)**, not Super, so Android keeps its Super shortcuts.
+- `Alt+r` opens rofi. HyperOS reserves `Alt+D` for the keyboard, so `Alt+d`
+  may not reach X; both bindings exist.
 - The Termux:X11 extra-keys bar is hidden by default (`showAdditionalKbd:false`).
   Use `termux-x11-preference showAdditionalKbd:true` to bring it back, or the
   three-finger swipe if your HyperOS gesture settings allow it.
