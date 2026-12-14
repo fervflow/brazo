@@ -193,6 +193,7 @@ check "Arch installs the Nerd Font package" grep -q 'ttf-jetbrains-mono-nerd' "$
 check "proot-distro version comes from help" grep -q 'proot-distro help' "$ROOT/lib/detect.sh"
 check "payload is staged outside shared /tmp" grep -q '/opt/brazo-payload/guest/setup.sh' "$ROOT/lib/phases.sh"
 check_not "payload no longer uses the shared /tmp path" grep -q '/tmp/brazo-payload' "$ROOT/lib/phases.sh"
+check_not "dotfiles payload no longer uses shared /tmp" grep -q '/tmp/brazo-dotfiles' "$ROOT/lib/phases.sh"
 check "package menu installs Helium on Debian" grep -q 'helium-bin$' "$ROOT/payload/guest/brazo-packages"
 check "package menu installs VS Code" grep -q 'code_arm64.deb' "$ROOT/payload/guest/brazo-packages"
 check "Termux package wrapper passes the guest user" grep -q 'BRAZO_USER=' "$ROOT/payload/termux/brazo-packages"

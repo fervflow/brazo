@@ -280,11 +280,11 @@ phase_dotfiles() {
     else
       printf '%s[plan]%s tar -C %q --exclude=.git -czf %q .\n' "$C_DIM" "$C_RESET" "$DOTFILES_RESOLVED" "$tar"
     fi
-    run proot-distro copy "$tar" "$NAME:/tmp/brazo-dotfiles.tar.gz" || {
+    run proot-distro copy "$tar" "$NAME:/opt/brazo-dotfiles.tar.gz" || {
       warn "could not copy the dotfiles payload; skipping"
       return 0
     }
-    run_guest_shell "$USER_NAME" "rm -rf ~/dotfiles && mkdir -p ~/dotfiles && tar -xzf /tmp/brazo-dotfiles.tar.gz -C ~/dotfiles" || {
+    run_guest_shell "$USER_NAME" "rm -rf ~/dotfiles && mkdir -p ~/dotfiles && tar -xzf /opt/brazo-dotfiles.tar.gz -C ~/dotfiles" || {
       warn "could not extract dotfiles; skipping"
       return 0
     }
