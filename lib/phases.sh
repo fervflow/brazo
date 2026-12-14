@@ -331,7 +331,7 @@ EOF
   run mkdir -p "$HOME/.local/bin"
   run install -m 0755 "$ROOT_DIR/payload/termux/slate-packages" "$HOME/.local/bin/slate-packages"
   run install -m 0755 "$ROOT_DIR/payload/termux/slate-settings" "$HOME/.local/bin/slate-settings"
-  if [[ -n ${PREFIX:-} ]]; then
+  if [[ -n ${PREFIX:-} && -d $PREFIX/bin ]]; then
     run install -m 0755 "$ROOT_DIR/payload/termux/slate-packages" "$PREFIX/bin/slate-packages"
     run install -m 0755 "$ROOT_DIR/payload/termux/slate-settings" "$PREFIX/bin/slate-settings"
   fi
