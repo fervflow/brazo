@@ -6,7 +6,7 @@ browsers, players, viewers and file managers.
 
 Rules:
 
-- `lean`/`dev` do not install an editor, browser, media player, document viewer
+- `lean`/`toolchain` do not install an editor, browser, media player, document viewer
   or image viewer. They install the desktop plumbing, PCManFM, `pavucontrol`,
   Kitty and Xfce4-terminal.
 - There is no `full` profile. Editor, browser, media, document and image apps
@@ -42,7 +42,7 @@ Rules:
 | Layer | Apps |
 |---|---|
 | `lean` base | PCManFM, `pavucontrol`, rofi, picom, Kitty, Xfce4-terminal |
-| `dev` | base + mise, Node/Python/pnpm, Playwright Chromium, opencode |
+| `toolchain` | base + mise, Node/Python/pnpm, Playwright Chromium, opencode |
 | Catalog | Editor, browser, media, documents, images, audio, plus system, CLI, services and development extras |
 
 The catalog never contains the lean base packages, so `brazo-packages --remove`
@@ -128,6 +128,11 @@ is much heavier.
 
 Do not install three terminals just to have them. Kitty is the default;
 Xfce4-terminal exists for the rare case where Kitty’s GPU/IME path misbehaves.
+
+Alacritty is the only alternate terminal with a platform palette fragment:
+brazo writes `~/.config/alacritty/theme.toml` only when Alacritty is installed or
+its config directory exists, and dotfiles’ `terminal-alacritty` imports it.
+WezTerm and Ghostty remain unthemed/manual until an adapter is added.
 
 ## Editors
 
@@ -218,7 +223,7 @@ for this stack unless the audio backend is migrated to PipeWire.
 
 ## AI and opencode
 
-`opencode` is installed by the `dev` profile with the official v2 installer.
+`opencode` is installed by the `toolchain` profile with the official v2 installer.
 
 | Method | Command | Update path | Trade-off |
 |---|---|---|---|
@@ -228,7 +233,7 @@ for this stack unless the audio backend is migrated to PipeWire.
 | Arch repo | `pacman -S opencode` | `pacman -Syu` | Arch only; avoids a second updater. |
 
 `opencode upgrade` auto-detects the install method and can be forced with
-`--method`. The standalone binary lands in `~/.opencode/bin`; `dev.sh` links it
+`--method`. The standalone binary lands in `~/.opencode/bin`; `toolchain.sh` links it
 into `~/.local/bin`. Because v1 and v2 share the `opencode` command, do not mix
 install methods on one guest.
 

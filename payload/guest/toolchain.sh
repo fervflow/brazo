@@ -1,20 +1,22 @@
 #!/bin/bash
-# brazo dev toolchain, run as the desktop user (not root).
+# brazo toolchain, run as the desktop user (not root).
 set -u
 
 WARN=0
-warn() { printf 'brazo dev: WARN %s\n' "$*" >&2; WARN=$((WARN + 1)); }
+warn() { printf 'brazo toolchain: WARN %s\n' "$*" >&2; WARN=$((WARN + 1)); }
 
-if [[ ${BRAZO_PROFILE:-dev} == lean ]]; then
-  echo "brazo dev: lean profile; skipping developer toolchains"
+if [[ ${BRAZO_PROFILE:-toolchain} == lean ]]; then
+  echo "brazo toolchain: lean profile; skipping the toolchain profile"
   exit 0
 fi
 
 export PATH="$HOME/.local/bin:$PATH"
 export UV_LINK_MODE=copy
 
+# The dotfiles `mise` module is the canonical user-level installer. This is the
+# fallback for --no-dotfiles and for a standalone toolchain profile.
 if ! command -v mise >/dev/null 2>&1; then
-  echo "brazo dev: installing mise"
+  echo "brazo toolchain: installing mise (dotfiles fallback)"
   if ! curl -fsSL https://mise.run | sh; then
     warn "mise install failed"
   fi
@@ -48,12 +50,12 @@ else
 fi
 
 if ! command -v opencode >/dev/null 2>&1; then
-  echo "brazo dev: installing opencode"
+  echo "brazo toolchain: installing opencode"
   curl -fsSL https://opencode.ai/v2/install | bash >/dev/null 2>&1 || warn "opencode install failed"
 fi
 if [[ -x $HOME/.opencode/bin/opencode ]]; then
   ln -sf "$HOME/.opencode/bin/opencode" "$HOME/.local/bin/opencode"
 fi
 
-echo "brazo dev: done ($WARN warning(s))"
+echo "brazo toolchain: done ($WARN warning(s))"
 exit 0

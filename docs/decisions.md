@@ -237,16 +237,16 @@ setup.
 
 ## Packages, themes and removals
 
-### `lean` and `dev` only; no editor/browser/media defaults
+### `lean` and `toolchain` only; no editor/browser/media defaults
 
-**Decision:** Profiles are `lean` and `dev`. Editors, browsers, media players,
+**Decision:** Profiles are `lean` and `toolchain`. Editors, browsers, media players,
 document viewers and image viewers are never profile defaults; they are chosen
 through `brazo-packages`. The `full` profile was removed.
 
 **Why:** The target workflow changes over time and the tablet's storage/CPU
 budget matters. A lean base plus an explicit catalog avoids installing a second
 editor/browser the user does not want. VS Code, Node, Playwright and opencode
-remain the explicit `dev` target, but VS Code itself is still a catalog choice.
+remain the explicit `toolchain` target, but VS Code itself is still a catalog choice.
 
 ### `brazo-packages` opens on Install/Remove/Quit with back navigation
 
@@ -299,11 +299,75 @@ would be misleading. The broker design is documented separately in
 
 ---
 
+## Project boundary and installer UI
+
+### Profiles are `lean` and `toolchain`; `dev` is an alias only
+
+**Decision:** The two profiles are `lean` and `toolchain`. The old `dev` name and
+`--no-dev` remain accepted as deprecated aliases so old commands keep working;
+they map to `toolchain` and `--no-toolchain` with a warning.
+
+**Why:** “dev” made brazo sound like it owns the user’s development environment.
+Dotfiles is the portable user layer; brazo’s profile only provisions the tablet’s
+toolchain baseline (mise, global Node/Python/pnpm, Playwright, opencode).
+
+### The wizard is a front-end; flags remain canonical
+
+**Decision:** On a TTY, `./install.sh` opens a six-screen wizard. Every value is
+editable, preselected from detection/existing state/saved answers, and shown in a
+review before changes. Flags seed the wizard. `--yes`, `--no-tui` and non-TTY
+input bypass it. Automatic answers are stored in `answers.env`; destructive
+toggles are not persisted.
+
+**Why:** Passing a dozen flags was the main first-run friction. A front-end over
+the same variables keeps automation and tests intact. `gum` is the primary
+backend because it gives inputs, confirms and menus in one small Termux package;
+the plain backend keeps the installer usable without it. On Termux, `libtermux-exec`'s
+`LD_PRELOAD` mangles gum's argv under bash, so gum is launched through
+`/system/bin/env -u LD_PRELOAD`; a `--version` self-check falls back to plain if
+that still fails.
+
+### The wizard never offers an app checklist
+
+**Decision:** App choice stays in `brazo-packages`. The wizard only configures the
+platform and the user-layer toggle.
+
+**Why:** The lean/toolchain invariant is that editors, browsers and media/docs
+apps are never profile defaults. An installer checklist would blur that and make
+the first boot heavier.
+
+### Dotfiles are cloned or reused, never vendored or deleted
+
+**Decision:** brazo clones `fervflow/dotfiles` into `~/dotfiles` when missing and
+reuses an existing checkout. `--dotfiles-update` runs `git pull --ff-only` only
+on a clean tree. Local checkouts are staged as a Git bundle where possible. The
+full contract is [dotfiles-contract.md](dotfiles-contract.md).
+
+**Why:** Dotfiles is a separate project. The old `rm -rf ~/dotfiles` made guest
+edits disposable and broke the symlinks the user layer had just created. A
+one-way Git dependency keeps each project independently usable.
+
+### brazo owns palette fragments; dotfiles owns personal settings
+
+**Decision:** brazo generates Kitty color keys and, only when Alacritty is
+installed or `~/.config/alacritty` exists, `~/.config/alacritty/theme.toml`.
+Dotfiles’ `terminal-kitty` and `terminal-alacritty` modules own typography,
+opacity, cursor shape, personal imports and Git/shell config. The prompt uses
+ANSI named colors so it follows the platform palette.
+
+**Why:** This is the terminal-version of the platform/delta rule. It avoids two
+theme engines while keeping dotfiles portable to Omarchy, where Omarchy owns the
+palette fragments. WezTerm/Ghostty stay unthemed/manual until an adapter exists.
+
+---
+
 ## Testing and operations
 
-- The non-device suite (currently 167 tests) covers argument parsing, theme
-  generation, the catalog shape, Awesome patching idempotence, shell/Python
-  syntax and the package-menu decisions. It uses temporary directories.
+- The non-device suite (currently 197 tests) covers argument parsing, the
+  `dev` alias, non-TTY wizard bypass, theme generation (including conditional
+  Alacritty fragments), the catalog shape, Awesome patching idempotence,
+  shell/Python syntax and the package-menu decisions. It uses temporary
+  directories and always passes `--no-tui` for install runs.
 - Device tests are still required for GPU, browser and Electron behavior; those
   are the checks documented above.
 - The session log is `~/brazo-session.log`; the chosen GPU mode is in

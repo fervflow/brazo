@@ -11,32 +11,113 @@ source "$ROOT_DIR/lib/common.sh"
 source "$ROOT_DIR/lib/args.sh"
 # shellcheck source=lib/detect.sh
 source "$ROOT_DIR/lib/detect.sh"
+# shellcheck source=lib/tui.sh
+source "$ROOT_DIR/lib/tui.sh"
+# shellcheck source=lib/wizard.sh
+source "$ROOT_DIR/lib/wizard.sh"
 # shellcheck source=lib/phases.sh
 source "$ROOT_DIR/lib/phases.sh"
 
+start_logging() {
+  local dir
+  dir="$(state_dir)/logs"
+  LOG_FILE=""
+  if ! mkdir -p "$dir" 2>/dev/null; then
+    warn "could not create the state directory; installation output will not be logged"
+    INSTALL_START=$(date +%s)
+    return 0
+  fi
+
+  LOG_FILE="$dir/install-$(timestamp).log"
+  INSTALL_START=$(date +%s)
+  if have tee; then
+    exec > >(tee -a "$LOG_FILE") 2>&1
+  else
+    warn "tee is missing; installation output will not be logged"
+    LOG_FILE=""
+  fi
+  trap 'on_exit' EXIT
+}
+
+on_exit() {
+  local rc=$?
+  if (( rc != 0 )) && [[ -n ${LOG_FILE:-} ]]; then
+    printf '\n  %sInstallation stopped with exit %d.%s\n' "${TUI_ERROR:-$C_RED}" "$rc" "${TUI_RESET:-$C_RESET}" >&2
+    printf '  Log: %s\n' "$LOG_FILE" >&2
+  fi
+  return 0
+}
+
 main() {
   parse_args "$@"
+  if (( NO_COLOR )); then
+    disable_colors
+  fi
   detect_all
 
-  info "brazo installer"
-  resolved_config
-  echo
-  print_detection
-  echo
+  local use_tui=0
+  if tui_should_run; then
+    use_tui=1
+    load_session_defaults
+    load_answers
+  fi
+  resolve_defaults
+  validate_config
 
-  preflight
+  if (( use_tui )); then
+    preflight_required
+    PREFLIGHT_QUIET=1
+    preflight_soft
+    tui_bootstrap
+    tui_init
+    trap 'tui_cleanup' EXIT
+
+    if ! wizard_main; then
+      tui_cleanup
+      TUI_ACTIVE=0
+      trap - EXIT
+      ok "cancelled; nothing was changed"
+      return 0
+    fi
+
+    tui_cleanup
+    TUI_ACTIVE=0
+    trap - EXIT
+
+    # The wizard may have changed the distro or dotfiles source; refresh the
+    # derived state before installing.
+    PREFLIGHT_QUIET=1
+    preflight_soft
+    validate_config
+
+    start_logging
+    info "brazo installer"
+    resolved_config
+    echo
+    ok "starting installation"
+  else
+    start_logging
+    info "brazo installer"
+    resolved_config
+    echo
+    preflight
+  fi
+
   echo
 
   # The order matters: Termux packages and Android settings first, then the
-  # guest, then user-level tooling and dotfiles, then the launcher.
-  phase_termux
-  phase_android
-  phase_distro
-  phase_guest
-  phase_dev
-  phase_dotfiles
-  phase_launcher
-  phase_verify
+  # guest, then the user layer (which installs mise), then toolchains, then the
+  # launcher.
+  run_phase "Termux packages" phase_termux
+  run_phase "Android settings" phase_android
+  run_phase "Guest distribution" phase_distro
+  run_phase "Guest base setup" phase_guest
+  run_phase "Dotfiles" phase_dotfiles
+  run_phase "Toolchain" phase_toolchain
+  run_phase "Launcher" phase_launcher
+  run_phase "Verify" phase_verify
+
+  print_install_summary
 }
 
 main "$@"

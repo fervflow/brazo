@@ -2,13 +2,22 @@
 
 `brazo` is a small, phase-based shell installer. It has no Python/Node runtime
 dependency on the host; the guest uses Python only for the theme and Awesome
-config generators.
+config generators. The optional wizard uses the `gum` binary when available and
+falls back to plain numbered menus.
+
+`lib/tui.sh` owns the palette, symbols, layout and prompt widgets.
+`lib/wizard.sh` owns the six screens, defaults, review and saved answers. The
+flag-only path never requires gum.
 
 ## Layers
 
 ```
 Termux (Android)
   ~/.config/brazo/config         host-side session config
+  ~/.local/state/brazo/
+    answers.env                  saved wizard defaults (benign choices only)
+    logs/install-*.log           full install transcript
+    backups/                     replaced files and container backups
   ~/.shortcuts/Brazo*            Termux:Widget launchers
   proot-distro container         Debian or Arch Linux ARM
     /opt/brazo-payload/          copied installer payload (survives --shared-tmp)
@@ -26,6 +35,7 @@ Termux (Android)
     /home/<user>/.config/
       awesome/                   rc.lua, theme.lua, brazo-theme.lua
       kitty/                     kitty.conf + brazo-theme.conf
+      alacritty/theme.toml       only when Alacritty is installed/configured
       rofi/                      brazo.rasi
       picom/                     pretty + lean profiles
       brazo/                     theme, wallpaper, Xresources, session.env
@@ -37,32 +47,46 @@ Termux (Android)
 The non-obvious choices and their measured trade-offs are in
 [decisions.md](decisions.md).
 
-## Phases
+## Wizard and phases
 
-1. **preflight** — Termux, ARM64, API, page size, free space, X11 app, proot,
-   KGSL, phantom state, dotfiles source.
-2. **Termux** — `x11-repo`, `termux-x11-nightly`, `proot-distro`, `pulseaudio`,
+The wizard runs before any installation phase. It fills the same variables as
+the flags, shows a review screen, and writes `answers.env` only after the user
+confirms. `--no-tui`, `--yes` and a non-TTY stdin bypass it entirely.
+
+Required checks run before the wizard. Soft checks (page size, free space,
+Widget, KGSL, proot-distro, phantom, dotfiles) populate the environment and
+review screens. After confirmation, eight numbered phases run with live status
+and timings:
+
+1. **Termux** — `x11-repo`, `termux-x11-nightly`, `proot-distro`, `pulseaudio`,
    basic tools.
-3. **Android** — global phantom setting and `WRITE_SECURE_SETTINGS` via adb,
+2. **Android** — global phantom setting and `WRITE_SECURE_SETTINGS` via adb,
    when a device is authorized.
-4. **distro** — Debian `debian:trixie`, or the Arch Linux ARM aarch64 tarball.
-5. **guest** — copy payload, run `setup.sh` as root: packages, user, X11,
+3. **distro** — Debian `debian:trixie`, or the Arch Linux ARM aarch64 tarball.
+4. **guest** — copy payload, run `setup.sh` as root: packages, user, X11,
    Awesome, themes.
-6. **dev** — run `dev.sh` as the user: mise, Node/Python/pnpm, Playwright
-   Chromium, opencode.
-7. **dotfiles** — copy/clone `fervflow/dotfiles` and run the layered installer
-   with `DOTFILES_SKIP_DEPS=1 DOTFILES_NO_SUDO=1`.
-8. **launcher** — write Termux config, shortcuts (session, package menu, settings)
+5. **dotfiles** — clone `fervflow/dotfiles` when `~/dotfiles` is missing, or
+   reuse it; optional clean `git pull --ff-only`; run the layered installer with
+   `DOTFILES_SKIP_DEPS=1 DOTFILES_NO_SUDO=1`.
+6. **toolchain** — run `toolchain.sh` as the user: mise, Node/Python/pnpm,
+   Playwright Chromium, opencode.
+7. **launcher** — write Termux config, shortcuts (session, package menu, settings)
    and Termux:X11 preferences.
-9. **verify** — check commands, Awesome syntax, `brazo-theme` and the menus.
+8. **verify** — check commands, Awesome syntax, `brazo-theme`, menus and the
+   dotfiles manifest.
+
+`run_phase` prints `[n/8]` headers, elapsed time and per-phase warning counts.
+The full transcript is tee'd to `~/.local/state/brazo/logs/install-<time>.log`.
 
 ## Idempotency
 
 - Every phase checks before acting.
-- Re-running reuses the container unless `--recreate` is passed.
+- Re-running reuses the container unless you choose `--recreate`.
 - Replaced files are backed up under `~/.local/state/brazo/backups/`.
 - The Awesome patcher uses markers and is byte-idempotent.
 - Dotfiles has its own manifest and is also idempotent.
+- `~/dotfiles` is never deleted. An existing checkout is reused; updates require
+  a clean tree and `git pull --ff-only`.
 
 ## Dry run
 

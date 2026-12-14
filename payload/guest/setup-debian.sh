@@ -31,7 +31,7 @@ apt-get install -y --no-install-recommends \
 # Optional package: not present in every point release.
 apt-get install -y --no-install-recommends glmark2-es2-x11 2>/dev/null || true
 
-if [[ $BRAZO_PROFILE == dev && ${BRAZO_WITH_DEV:-1} != 0 ]]; then
+if [[ $BRAZO_PROFILE == toolchain && ${BRAZO_WITH_TOOLCHAIN:-1} != 0 ]]; then
   apt-get install -y --no-install-recommends \
     build-essential python3-venv python3-pip pipx \
     libnss3 libatk-bridge2.0-0 libatk1.0-0 libcups2 libdrm2 libxkbcommon0 \

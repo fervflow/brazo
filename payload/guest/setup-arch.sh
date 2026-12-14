@@ -32,7 +32,7 @@ pacman -S --needed --noconfirm \
 # Optional: Arch Linux ARM may lag or omit these.
 pacman -S --needed --noconfirm vulkan-freedreno 2>/dev/null || true
 
-if [[ $BRAZO_PROFILE == dev && ${BRAZO_WITH_DEV:-1} != 0 ]]; then
+if [[ $BRAZO_PROFILE == toolchain && ${BRAZO_WITH_TOOLCHAIN:-1} != 0 ]]; then
   pacman -S --needed --noconfirm \
     python python-pipx gtk3 nss alsa-lib libxkbfile libsecret libxss libxtst libxkbcommon \
     at-spi2-core

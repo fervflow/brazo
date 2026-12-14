@@ -6,16 +6,21 @@
 Debian 13 or Arch Linux ARM guest, an automatic llvmpipe/KGSL GPU policy, your
 dotfiles, and an optional Omarchy-inspired theme pack.
 
+**Boundary:** brazo owns the platform — Android, Termux, proot, X11, the desktop
+and its theme. The separate `fervflow/dotfiles` project owns the portable user
+delta — shell, prompt, Git and personal terminal settings. The exact interface is
+[docs/dotfiles-contract.md](docs/dotfiles-contract.md).
+
 It is the automated implementation of
 [the guide](../linux-on-android-common.md). It is designed for a Redmi Pad 2 Pro
 (Snapdragon 7s Gen 4, Adreno 810, 8 GB, Android 16), but the code is not
 device-specific.
 
-> Status: **device connected over adb; first install pending.** The installer
-> plan, shell syntax, theme generator, Awesome patcher and non-device tests are
-> exercised locally. The first real install should still be treated as a test
-> run. Use `--dry-run`, keep a `proot-distro backup`, and expect to adjust a
-> package name or two.
+> Status: **device connected over adb; first install pending.** The wizard
+> (gum + plain), installer plan, shell syntax, theme generator, Awesome patcher
+> and non-device tests are exercised locally. The first real install should
+> still be treated as a test run. Use **Dry run**, keep a `proot-distro backup`,
+> and expect to adjust a package name or two.
 
 ---
 
@@ -35,9 +40,19 @@ On the tablet, in Termux (GitHub build):
 pkg install -y git
 git clone <your-brazo-remote> ~/brazo
 cd ~/brazo
+./install.sh
+```
 
-./install.sh --dry-run --user yourname
-./install.sh --distro debian --user yourname
+`./install.sh` opens the interactive wizard. Every value is preselected from
+the device, the existing container, your last install, or the flags you pass;
+nothing is installed until the review screen is confirmed. Choose **Dry run**
+there to see the plan without changing anything.
+
+The wizard uses `gum` when available. If it is missing, the installer installs
+it from Termux or falls back to a plain numbered wizard. For automation:
+
+```bash
+./install.sh --no-tui --yes --profile toolchain --user yourname
 ```
 
 After it finishes:
@@ -48,9 +63,9 @@ After it finishes:
 4. Tap **Brazo-Stop** to stop the session.
 5. Tap **Brazo-Packages** or **Brazo-Settings** for the optional app and theme menus.
 
-The installer is safe to re-run. It reuses an existing container unless you pass
-`--recreate`, backs up replaced files, and writes a state directory at
-`~/.local/state/brazo/`.
+The installer is safe to re-run. It reuses an existing container unless you choose
+**Recreate**, backs up replaced files, reuses an existing `~/dotfiles` checkout,
+and writes state under `~/.local/state/brazo/`.
 
 ---
 
@@ -61,11 +76,11 @@ The installer is safe to re-run. It reuses an existing container unless you pass
 | Termux packages | `x11-repo`, `termux-x11-nightly`, `proot-distro`, `pulseaudio`, git/curl tools |
 | Android | phantom-process global setting and `WRITE_SECURE_SETTINGS` via adb (when available) |
 | Guest | Debian 13 `debian:trixie`, or Arch Linux ARM from the official tarball |
-| User | chosen with `--user`; sudoers entry for guest admin, root login for package work |
+| User | guessed/editable in the wizard (`--user` for automation); sudoers entry for guest admin |
 | X11 | AwesomeWM, picom, rofi, Kitty, xfce4-terminal, fonts, Nerd Font |
 | GPU | `auto` → KGSL if a preflight passes, else llvmpipe; one retry in software |
 | Shell | Your `fervflow/dotfiles` layered installer, with mise for Node/Python/pnpm |
-| Dev | mise, Playwright Chromium, opencode (profile `dev`) |
+| Toolchain | mise, Playwright Chromium, opencode (profile `toolchain`) |
 | Theme | Catppuccin by default; GTK, Awesome, kitty and rofi colors; switch with `brazo-theme` or `brazo-settings` |
 | Launcher | Termux:Widget scripts `Brazo`, `Brazo-SAFE`, `Brazo-Stop`, `Brazo-Packages`, `Brazo-Settings` |
 
@@ -74,7 +89,7 @@ Profiles:
 - `lean` — X11 + Awesome + terminal + shell + git. Base desktop apps
   (PCManFM, pavucontrol, rofi, picom, Kitty and xfce4-terminal) are included.
   No editor, browser, media player or document/image viewer.
-- `dev` — lean + mise + Playwright Chromium + opencode. No editor, browser,
+- `toolchain` — lean + mise + Playwright Chromium + opencode. No editor, browser,
   media player or document/image viewer.
 
 Editor, browser, media, document and image apps are **never profile defaults**.
@@ -89,36 +104,74 @@ external installers; the rest are repository packages. See
 ```text
 --distro debian|arch      Guest distribution (default: debian)
 --name NAME               Container name (default: brazo-debian / brazo-arch)
---user NAME               Linux user inside the guest (required)
---profile lean|dev        Package/tool profile (default: dev)
+--user NAME               Guest Linux user (default: guessed, editable)
+--profile lean|toolchain  Package/tool profile (default: toolchain)
 --gpu auto|kgsl|llvmpipe  Initial GPU policy (default: auto)
 --resolution WxH          X root (default: 1920x1200)
 --dpi N                   X11 DPI (default: 120)
---dotfiles PATH|URL|auto  Dotfiles source (default: auto)
---dotfiles-branch NAME    Branch for a remote clone
+--theme NAME              Initial palette (default: catppuccin)
+--dotfiles PATH|URL|auto  Dotfiles source (default: auto; local, else GitHub)
+--dotfiles-branch NAME    Branch or tag for a remote clone
+--dotfiles-update         git pull --ff-only an existing clean checkout
 --no-dotfiles             Skip dotfiles
---no-dev                  Skip developer toolchains
+--no-toolchain            Skip mise, Playwright and opencode
 --skip-storage            Skip termux-setup-storage
 --skip-termux             Assume Termux packages are installed
 --skip-android            Do not use adb
 --adb-serial SERIAL       Pick one adb device
 --recreate                Back up and replace an existing brazo container
+--tui                     Force the interactive wizard
+--no-tui                  Disable the wizard (automation and tests)
+--tui-backend gum|plain   Prompt backend (default: auto)
 -n, --dry-run             Print actions, change nothing
--y, --yes                 Answer yes to prompts
+-y, --yes                 Answer yes to prompts and skip the wizard
     --force               Back up and replace conflicting files
     --verbose             Print commands
     --no-color            Disable colors
 ```
 
+Flags seed the wizard. `--yes`, `--no-tui`, and a non-TTY stdin bypass it and
+use the flags and detected defaults directly.
+
 Examples:
 
 ```bash
-./install.sh --dry-run --user yourname
-./install.sh --distro debian --user yourname
-./install.sh --distro arch --profile lean --gpu llvmpipe --user yourname
-./install.sh --user yourname --dotfiles /home/fer/Projects/dotfiles
-./install.sh --user yourname --recreate --yes
+./install.sh
+./install.sh --distro arch --profile lean
+./install.sh --dry-run
+./install.sh --no-tui --yes --user yourname --dotfiles /home/fer/Projects/dotfiles
+./install.sh --no-tui --yes --user yourname --recreate
 ```
+
+`dev` and `--no-dev` remain accepted as deprecated aliases for `toolchain` and
+`--no-toolchain`.
+
+---
+
+## Interactive wizard
+
+The wizard has six grouped screens:
+
+1. **Environment** — Termux, architecture, Android API, page size, free space,
+   Termux:X11, Termux:Widget, KGSL, proot-distro and adb status.
+2. **System** — distribution, profile, guest user and container.
+3. **Display & appearance** — GPU policy, resolution, DPI and theme.
+4. **Dotfiles** — enable, source, branch and optional `git pull --ff-only`.
+5. **Options** — storage, adb, recreate, force, dry run, verbose, skip Termux.
+6. **Review** — every choice and warning, then install or show the dry-run plan.
+
+Defaults come from detection, an existing container, the current
+`~/.config/brazo/config`, and the last saved answers. The answers file is
+`~/.local/state/brazo/answers.env`; destructive choices such as recreate, force,
+dry run and verbose are never persisted. See [docs/tui.md](docs/tui.md) for the
+screen map, keys and backend behavior.
+
+Progress is line-based so package-manager output stays visible. Each phase shows
+its number, result and elapsed time; warnings are counted in the final summary.
+The full transcript is written to `~/.local/state/brazo/logs/install-<time>.log`.
+
+The installer never adds an app checklist. Editor, browser, media, document and
+image apps remain post-install choices in `brazo-packages`.
 
 ---
 
@@ -126,12 +179,14 @@ Examples:
 
 ```
 install.sh
-  lib/args.sh        parse options, validate
+  lib/args.sh        parse options, defaults, saved answers and validation
   lib/detect.sh      Termux/Android/arch/page size/KGSL/proot-distro/dotfiles
+  lib/tui.sh         gum/plain widgets, palette, symbols and layout
+  lib/wizard.sh      six-screen wizard, review and answer persistence
   lib/phases.sh      preflight -> Termux -> adb -> distro -> guest
-                     -> dev -> dotfiles -> launcher -> verify
+                     -> dotfiles -> toolchain -> launcher -> verify
   payload/termux/    Brazo, Brazo-SAFE, Brazo-Stop, Brazo-Packages, Brazo-Settings
-  payload/guest/     setup, start-awesome, brazo-theme, settings, packages, doctor, dev
+  payload/guest/     setup, start-awesome, brazo-theme, settings, packages, doctor, toolchain
   payload/themes/    Catppuccin, Latte, Everforest, Tokyo Night, Daybreak, Nightfall
 ```
 
@@ -144,7 +199,7 @@ The guest setup is split so a failure is easy to locate:
 
 - `setup-debian.sh` / `setup-arch.sh` — packages, user, locale.
 - `setup-common.sh` — Awesome, kitty, rofi, picom, themes, Xresources.
-- `dev.sh` — mise/Node/Python/pnpm, Playwright, opencode (run as the user).
+- `toolchain.sh` — mise/Node/Python/pnpm, Playwright, opencode (run as the user).
 - `start-awesome` — GPU selection and the actual session.
 
 ---
@@ -288,40 +343,63 @@ Themes write:
 - `~/.config/brazo/wallpaper` (when the theme has backgrounds)
 - `~/.config/gtk-3.0/brazo-colors.css` and `gtk-4.0/brazo-colors.css`, imported by the GTK CSS; PCManFM, pavucontrol and other GTK apps follow the palette
 - `~/.config/gtk-3.0/settings.ini` and `gtk-4.0/settings.ini` (dark/light preference, Adwaita, Papirus if installed, JetBrainsMono Nerd Font 11)
+- `~/.config/alacritty/theme.toml`, only when Alacritty is installed or its
+  config directory exists. Dotfiles’ `terminal-alacritty` module imports this
+  palette; brazo never owns the personal Alacritty settings. WezTerm and Ghostty
+  remain unthemed/manual unless an adapter is added.
 
-Kitty reloads on `SIGUSR1`; Awesome reloads with `Mod+Ctrl+r` if the live reload
-does not fire. To add a theme, put it under `~/.config/brazo/themes/<name>/` with
-a `colors.toml`.
+If you install Alacritty later from `brazo-packages`, reapply the current theme
+with `brazo-theme --current` or `brazo-settings` to generate its fragment. Kitty
+reloads on `SIGUSR1`; Awesome reloads with `Mod+Ctrl+r` if the live reload does
+not fire. To add a theme, put it under `~/.config/brazo/themes/<name>/` with a
+`colors.toml`.
 
 ---
 
 ## Dotfiles
 
-The installer can clone `fervflow/dotfiles` or copy a local checkout. It runs:
+Brazo consumes `fervflow/dotfiles` as an external Git repository. It never vendors
+or copies the source into this repository.
 
-```bash
-DOTFILES_SKIP_DEPS=1 DOTFILES_NO_SUDO=1 \
-  ./dotfiles --yes apply zsh bash-bridge prompt-omp mise terminal-kitty git
-```
+- Remote source: `https://github.com/fervflow/dotfiles.git`, branch/tag `master`.
+- Target: `~/dotfiles`.
+- If `~/dotfiles` is missing, it is cloned with `git clone --depth 1`.
+- If it exists and is a Git checkout, it is **reused, not deleted**. Choose
+  **Update checkout** (or pass `--dotfiles-update`) to run `git pull --ff-only`
+  only when the tree is clean.
+- If it exists but is not a Git checkout, brazo warns and uses it as-is.
+- A local source path is staged as a Git bundle when possible, so development
+  checkouts also become a real clone in the guest.
+- The applied commit is printed and written to the install log.
 
-The base packages are installed first, so the dotfiles installer should not need
+The base packages are installed first, so the dotfiles installer does not need
 `sudo` inside proot. The `keyd` module is not applied; it cannot work under
 proot/Android.
 
-The default remote is `https://github.com/fervflow/dotfiles.git` on
-`master`. If that branch is not pushed yet, push it or pass
-`--dotfiles /path/to/dotfiles` (the installer copies a local checkout into the
-guest). If you change the dotfiles repo, re-run:
+The canonical module list and file-ownership rules are in
+[docs/dotfiles-contract.md](docs/dotfiles-contract.md). The modules are:
 
 ```bash
-./install.sh --profile lean --user yourname --skip-termux --skip-android --no-dev --yes
+DOTFILES_SKIP_DEPS=1 DOTFILES_NO_SUDO=1 \
+  ./dotfiles --yes apply zsh bash-bridge prompt-omp terminal-kitty git
+```
+
+With the `toolchain` profile, `mise` is added to that list. brazo installs the
+global runtimes (Node/Python/pnpm, Playwright, opencode); dotfiles owns the mise
+binary and its shell activation.
+
+To refresh the user layer without reinstalling the desktop:
+
+```bash
+./install.sh --no-tui --yes --profile lean --user yourname \
+  --skip-termux --skip-android --no-toolchain
 ```
 
 or, inside the guest:
 
 ```bash
 cd ~/dotfiles
-./dotfiles apply zsh bash-bridge prompt-omp mise terminal-kitty git
+./dotfiles apply zsh bash-bridge prompt-omp terminal-kitty git
 ```
 
 ---
@@ -334,9 +412,11 @@ cd ~/dotfiles
 
 The tests cover:
 
-- argument parsing and help/version;
+- argument parsing, help/version and the `dev` → `toolchain` alias;
+- the non-TTY `--no-tui` path, default guest-user guessing and validation;
 - Python theme generation for standard Omarchy themes and the named-ANSI
   Daybreak/Nightfall palettes;
+- conditional Kitty/Alacritty color fragments for installed terminals;
 - theme switching and pinned wallpapers through `brazo-theme`;
 - optional catalog shape, category coverage and `brazo-packages --list`;
 - Awesome rc.lua patching idempotence and old-block migration;
@@ -344,7 +424,8 @@ The tests cover:
 - Python syntax (`py_compile`);
 - a dry-run plan on a non-Termux host (`BRAZO_TEST_MODE=1`).
 
-They use temporary directories and do not touch a real HOME.
+The TUI itself is exercised manually on a TTY; automated tests always pass
+`--no-tui`. They use temporary directories and do not touch a real HOME.
 
 ---
 
@@ -358,6 +439,11 @@ They use temporary directories and do not touch a real HOME.
 - `WRITE_SECURE_SETTINGS` is granted only to Termux:X11 for key interception.
 - The installer backs up replaced files under `~/.local/state/brazo/backups/`.
 - `--recreate` backs up the container before removing it.
+- `~/dotfiles` is cloned or reused, never deleted. `--dotfiles-update` only runs
+  when the checkout is clean.
+- Installer logs are under `~/.local/state/brazo/logs/`; saved wizard answers
+  are in `~/.local/state/brazo/answers.env` and never include destructive
+  choices. Delete that file to reset the wizard defaults.
 - Back up before big changes:
   ```bash
   proot-distro backup --output ~/storage/downloads/brazo-$(date +%F).tar.gz brazo-debian
@@ -368,6 +454,9 @@ They use temporary directories and do not touch a real HOME.
 ## Known limits
 
 - Device is connected over adb; the first install and real package checks are the next step.
+- The wizard is exercised locally with gum and the plain backend; the first
+  on-tablet TUI run is still pending. Use `--tui-backend plain` if a gum version
+  renders badly.
 - No systemd inside the guest; do not install services that require it.
 - 16 KB-page kernels are detected but not supported by every tool; check
   `getconf PAGESIZE`. The llama.cpp expert pager, for example, needs 4 KB.

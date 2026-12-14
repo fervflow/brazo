@@ -3,6 +3,99 @@
 #
 # Installer phases. Each phase is idempotent and safe to re-run.
 
+PHASE_TOTAL=8
+PHASE_INDEX=0
+INSTALL_START=${INSTALL_START:-0}
+
+format_duration() {
+  local seconds=${1:-0}
+  if (( seconds < 60 )); then
+    printf '%ds' "$seconds"
+  else
+    printf '%dm %02ds' "$((seconds / 60))" "$((seconds % 60))"
+  fi
+}
+
+phase_begin() {
+  local label=$1
+  PHASE_INDEX=$((PHASE_INDEX + 1))
+  printf '\n  %s%s%s %s[%d/%d]%s %s%s%s\n' \
+    "${TUI_ACCENT:-$C_BLUE}" "${TUI_SYM_ACTIVE:-●}" "${TUI_RESET:-$C_RESET}" \
+    "${TUI_MUTED:-$C_DIM}" "$PHASE_INDEX" "$PHASE_TOTAL" "${TUI_RESET:-$C_RESET}" \
+    "${TUI_BOLD:-$C_BOLD}" "$label" "${TUI_RESET:-$C_RESET}"
+}
+
+phase_done() {
+  local label=$1 seconds=$2 warnings=$3
+  if (( warnings > 0 )); then
+    printf '  %s%s%s %s %s(%s, %d warning%s)%s\n' \
+      "${TUI_WARN:-$C_YELLOW}" "${TUI_SYM_WARN:-WARN}" "${TUI_RESET:-$C_RESET}" \
+      "$label" "${TUI_MUTED:-$C_DIM}" "$(format_duration "$seconds")" \
+      "$warnings" "$([[ $warnings == 1 ]] && printf '' || printf 's')" \
+      "${TUI_RESET:-$C_RESET}"
+  else
+    printf '  %s%s%s %s %s(%s)%s\n' \
+      "${TUI_SUCCESS:-$C_GREEN}" "${TUI_SYM_OK:-OK}" "${TUI_RESET:-$C_RESET}" \
+      "$label" "${TUI_MUTED:-$C_DIM}" "$(format_duration "$seconds")" \
+      "${TUI_RESET:-$C_RESET}"
+  fi
+}
+
+run_phase() {
+  local label=$1 started warn_before elapsed rc
+  shift
+  started=$(date +%s)
+  warn_before=$WARN_COUNT
+  phase_begin "$label"
+
+  if "$@"; then
+    elapsed=$(( $(date +%s) - started ))
+    phase_done "$label" "$elapsed" "$((WARN_COUNT - warn_before))"
+  else
+    rc=$?
+    elapsed=$(( $(date +%s) - started ))
+    printf '  %s%s%s %s %s(failed after %s)%s\n' \
+      "${TUI_ERROR:-$C_RED}" "${TUI_SYM_ERROR:-ERROR}" "${TUI_RESET:-$C_RESET}" \
+      "$label" "${TUI_MUTED:-$C_DIM}" "$(format_duration "$elapsed")" \
+      "${TUI_RESET:-$C_RESET}" >&2
+    return "$rc"
+  fi
+}
+
+print_install_summary() {
+  local elapsed=$(( $(date +%s) - ${INSTALL_START:-$(date +%s)} ))
+  local warnings=$WARN_COUNT
+  if declare -p WIZ_WARNINGS >/dev/null 2>&1 && (( ${#WIZ_WARNINGS[@]} )); then
+    warnings=$((warnings + ${#WIZ_WARNINGS[@]}))
+  fi
+
+  printf '\n  %s%s%s %s\n' \
+    "${TUI_SUCCESS:-$C_GREEN}" "${TUI_SYM_OK:-OK}" "${TUI_RESET:-$C_RESET}" \
+    "$([[ $DRY_RUN == 1 ]] && printf 'dry run complete; nothing was changed' || printf 'brazo installed')"
+  printf '  %s%s%s\n' \
+    "${TUI_MUTED:-$C_DIM}" \
+    "$(format_duration "$elapsed") · ${warnings} warning$([[ $warnings == 1 ]] && printf '' || printf 's')" \
+    "${TUI_RESET:-$C_RESET}"
+
+  if [[ -n ${LOG_FILE:-} ]]; then
+    printf '  %slog  %s%s\n' "${TUI_MUTED:-$C_DIM}" "$LOG_FILE" "${TUI_RESET:-$C_RESET}"
+  fi
+
+  if (( DRY_RUN )); then
+    printf '\n  %sRemove --dry-run to install.%s\n' \
+      "${TUI_MUTED:-$C_DIM}" "${TUI_RESET:-$C_RESET}"
+    return 0
+  fi
+
+  printf '\n  %sNext:%s\n' "${TUI_BOLD:-$C_BOLD}" "${TUI_RESET:-$C_RESET}"
+  printf '    1. Add Termux:Widget to the home screen.\n'
+  printf '    2. Tap Brazo to start the desktop.\n'
+  printf '    3. Use Brazo-SAFE if KGSL is unstable.\n'
+  if (( WITH_DOTFILES )); then
+    printf '    4. In the guest: cd ~/dotfiles && ./dotfiles status\n'
+  fi
+}
+
 container_exists() {
   proot-distro list -q 2>/dev/null | grep -qx -- "$NAME"
 }
@@ -29,14 +122,18 @@ run_guest_shell() {
   proot-distro login "$NAME" --user "$user" --shared-tmp -- /bin/bash -lc "$cmd"
 }
 
-preflight() {
-  info "Preflight"
+PREFLIGHT_WARNINGS=()
+PREFLIGHT_QUIET=${PREFLIGHT_QUIET:-0}
 
+add_preflight_warning() {
+  PREFLIGHT_WARNINGS+=("$1")
+  (( PREFLIGHT_QUIET )) || warn "$1"
+}
+
+preflight_required() {
   if [[ ${BRAZO_TEST_MODE:-0} != 1 ]]; then
     (( BRAZO_IS_TERMUX )) || die "run this installer inside Termux (GitHub build), not on a desktop host"
-  fi
 
-  if [[ ${BRAZO_TEST_MODE:-0} != 1 ]]; then
     case $BRAZO_ARCH in
       aarch64|arm64) ;;
       *) die "ARM64 is required; found $BRAZO_ARCH" ;;
@@ -45,54 +142,73 @@ preflight() {
     if [[ $BRAZO_ANDROID_API =~ ^[0-9]+$ ]] && (( BRAZO_ANDROID_API < 31 )); then
       die "Android 12 (API 31) or newer is required; found API $BRAZO_ANDROID_API"
     fi
-  fi
 
-  if [[ $BRAZO_PAGE_SIZE != unknown ]] && (( BRAZO_PAGE_SIZE != 4096 )); then
-    warn "kernel page size is $BRAZO_PAGE_SIZE, not 4096; some tools (llama.cpp pager, some proot paths) may fail"
-  fi
-
-  local min_gb=8
-  [[ $DISTRO == arch ]] && min_gb=9
-  if [[ $BRAZO_FREE_GB != unknown ]]; then
-    if awk -v f="$BRAZO_FREE_GB" -v m="$min_gb" 'BEGIN { exit !(f < m) }'; then
-      warn "only ${BRAZO_FREE_GB} GiB free; ${min_gb} GiB recommended"
-    fi
-  fi
-
-  if [[ ${BRAZO_TEST_MODE:-0} != 1 ]]; then
     if (( ! BRAZO_HAS_X11_APP )); then
       die "Termux:X11 is not installed. Install termux-x11-sharedUid-release.apk from https://github.com/termux/termux-x11/releases/tag/nightly"
-    fi
-
-    if (( ! BRAZO_HAS_WIDGET_APP )); then
-      warn "Termux:Widget is not installed; the home-screen shortcuts will not work"
     fi
 
     if ! have proot-distro; then
       die "proot-distro is missing; run: pkg install proot-distro"
     fi
   fi
+}
+
+preflight_soft() {
+  PREFLIGHT_WARNINGS=()
+
+  if [[ $BRAZO_PAGE_SIZE != unknown ]] && (( BRAZO_PAGE_SIZE != 4096 )); then
+    add_preflight_warning "kernel page size is $BRAZO_PAGE_SIZE, not 4096; some tools (llama.cpp pager, some proot paths) may fail"
+  fi
+
+  local min_gb=8
+  [[ $DISTRO == arch ]] && min_gb=9
+  if [[ $BRAZO_FREE_GB != unknown ]]; then
+    if awk -v f="$BRAZO_FREE_GB" -v m="$min_gb" 'BEGIN { exit !(f < m) }'; then
+      add_preflight_warning "only ${BRAZO_FREE_GB} GiB free; ${min_gb} GiB recommended"
+    fi
+  fi
+
+  if [[ ${BRAZO_TEST_MODE:-0} != 1 ]] && (( ! BRAZO_HAS_WIDGET_APP )); then
+    add_preflight_warning "Termux:Widget is not installed; the home-screen shortcuts will not work"
+  fi
 
   if [[ $BRAZO_PD_VERSION == unknown ]]; then
-    warn "could not read the proot-distro version; commands may need adjusting"
+    add_preflight_warning "could not read the proot-distro version; commands may need adjusting"
   elif ! pd_is_modern; then
-    warn "proot-distro $BRAZO_PD_VERSION is older than 5.11; the Arch tarball path needs a modern version"
+    add_preflight_warning "proot-distro $BRAZO_PD_VERSION is older than 5.11; the Arch tarball path needs a modern version"
   fi
 
   if (( ! BRAZO_HAS_KGSL )); then
-    warn "no usable /dev/kgsl-3d0; the session will use llvmpipe"
+    add_preflight_warning "no usable /dev/kgsl-3d0; the session will use llvmpipe"
   fi
 
   local phantom
   phantom=$(phantom_state)
   case $phantom in
     *global=false*|*property=false*) ;;
-    *) warn "Android phantom-process restriction may still be active ($phantom); set the global setting (see README)" ;;
+    *) add_preflight_warning "Android phantom-process restriction may still be active ($phantom); set the global setting (see README)" ;;
   esac
 
   resolve_dotfiles
-  ok "preflight complete"
+}
+
+preflight_report() {
+  local warning
   print_detection
+  if (( ${#PREFLIGHT_WARNINGS[@]} )); then
+    printf '\n'
+    for warning in "${PREFLIGHT_WARNINGS[@]}"; do
+      warn "$warning"
+    done
+  fi
+  ok "preflight complete"
+}
+
+preflight() {
+  info "Preflight"
+  preflight_required
+  preflight_soft
+  preflight_report
 }
 
 phase_termux() {
@@ -101,7 +217,6 @@ phase_termux() {
     return 0
   fi
 
-  info "Termux packages"
   run pkg update -y
   run pkg install -y x11-repo
   run pkg install -y termux-x11-nightly proot-distro pulseaudio
@@ -130,7 +245,6 @@ phase_android() {
     return 0
   fi
 
-  info "Android settings (adb)"
 
   if ! have adb; then
     warn "adb is not installed in Termux; run these from a laptop or install android-tools:"
@@ -156,7 +270,6 @@ EOF
 }
 
 phase_distro() {
-  info "Linux guest ($DISTRO)"
 
   if have proot-distro && container_exists; then
     if (( RECREATE )); then
@@ -224,7 +337,6 @@ stage_payload() {
 }
 
 phase_guest() {
-  info "Guest base setup"
 
   stage_payload
 
@@ -235,7 +347,8 @@ phase_guest() {
     "BRAZO_RESOLUTION=$RESOLUTION"
     "BRAZO_DPI=$DPI"
     "BRAZO_GPU_MODE=$GPU_MODE"
-    "BRAZO_WITH_DEV=$WITH_DEV"
+    "BRAZO_THEME=$THEME"
+    "BRAZO_WITH_TOOLCHAIN=$WITH_TOOLCHAIN"
   )
 
   run proot-distro login "$NAME" --user root --shared-tmp -- env "${envs[@]}" \
@@ -244,18 +357,65 @@ phase_guest() {
   ok "guest base ready"
 }
 
-phase_dev() {
-  if (( ! WITH_DEV )) || [[ $PROFILE == lean ]]; then
-    ok "developer toolchain skipped"
+phase_toolchain() {
+  if (( ! WITH_TOOLCHAIN )) || [[ $PROFILE == lean ]]; then
+    ok "toolchain skipped"
     return 0
   fi
 
-  info "Developer toolchain (mise, Playwright, opencode)"
   run_guest_shell "$USER_NAME" \
-    "BRAZO_PROFILE=$PROFILE /bin/bash /opt/brazo-payload/guest/dev.sh" \
-    || warn "developer toolchain reported a problem; rerun /opt/brazo-payload/guest/dev.sh in the guest"
+    "BRAZO_PROFILE=$PROFILE /bin/bash /opt/brazo-payload/guest/toolchain.sh" \
+    || warn "toolchain reported a problem; rerun /opt/brazo-payload/guest/toolchain.sh in the guest"
 
-  ok "developer toolchain phase finished"
+  ok "toolchain phase finished"
+}
+
+dotfiles_guest_state() {
+  # Prints: missing | git | plain
+  if (( DRY_RUN )); then
+    printf 'unknown\n'
+    return 0
+  fi
+  if ! run_guest_shell "$USER_NAME" 'test -e "$HOME/dotfiles"' >/dev/null 2>&1; then
+    printf 'missing\n'
+  elif run_guest_shell "$USER_NAME" 'test -d "$HOME/dotfiles/.git"' >/dev/null 2>&1; then
+    printf 'git\n'
+  else
+    printf 'plain\n'
+  fi
+}
+
+stage_local_dotfiles() {
+  local cache bundle tar
+  cache=$(cache_dir)
+  bundle="$cache/dotfiles.bundle"
+  tar="$cache/dotfiles.tar.gz"
+  run mkdir -p "$cache"
+
+  if [[ -d $DOTFILES_RESOLVED/.git ]]; then
+    if (( ! DRY_RUN )); then
+      if git -C "$DOTFILES_RESOLVED" bundle create "$bundle" --all >/dev/null 2>&1; then
+        proot-distro copy "$bundle" "$NAME:/opt/brazo-dotfiles.bundle" || return 1
+        run_guest_shell "$USER_NAME" \
+          "git clone /opt/brazo-dotfiles.bundle ~/dotfiles && rm -f /opt/brazo-dotfiles.bundle" || return 1
+        return 0
+      fi
+      warn "could not create a git bundle from $DOTFILES_RESOLVED; falling back to a plain copy"
+    else
+      printf '%s[plan]%s git -C %q bundle create %q --all\n' "$C_DIM" "$C_RESET" "$DOTFILES_RESOLVED" "$bundle"
+      printf '%s[plan]%s git clone /opt/brazo-dotfiles.bundle ~/dotfiles\n' "$C_DIM" "$C_RESET"
+      return 0
+    fi
+  fi
+
+  if (( ! DRY_RUN )); then
+    tar -C "$DOTFILES_RESOLVED" -czf "$tar" . || return 1
+  else
+    printf '%s[plan]%s tar -C %q -czf %q .\n' "$C_DIM" "$C_RESET" "$DOTFILES_RESOLVED" "$tar"
+  fi
+  run proot-distro copy "$tar" "$NAME:/opt/brazo-dotfiles.tar.gz" || return 1
+  run_guest_shell "$USER_NAME" \
+    "mkdir -p ~/dotfiles && tar -xzf /opt/brazo-dotfiles.tar.gz -C ~/dotfiles && rm -f /opt/brazo-dotfiles.tar.gz" || return 1
 }
 
 phase_dotfiles() {
@@ -264,40 +424,47 @@ phase_dotfiles() {
     return 0
   fi
 
-  info "Dotfiles"
 
   if [[ -z ${DOTFILES_RESOLVED:-} ]]; then
     resolve_dotfiles
   fi
 
-  if [[ $DOTFILES_IS_LOCAL == 1 ]]; then
-    local cache tar
-    cache=$(cache_dir)
-    tar="$cache/dotfiles.tar.gz"
-    run mkdir -p "$cache"
-    if (( ! DRY_RUN )); then
-      tar -C "$DOTFILES_RESOLVED" --exclude=.git -czf "$tar" .
-    else
-      printf '%s[plan]%s tar -C %q --exclude=.git -czf %q .\n' "$C_DIM" "$C_RESET" "$DOTFILES_RESOLVED" "$tar"
-    fi
-    run proot-distro copy "$tar" "$NAME:/opt/brazo-dotfiles.tar.gz" || {
-      warn "could not copy the dotfiles payload; skipping"
-      return 0
-    }
-    run_guest_shell "$USER_NAME" "rm -rf ~/dotfiles && mkdir -p ~/dotfiles && tar -xzf /opt/brazo-dotfiles.tar.gz -C ~/dotfiles" || {
-      warn "could not extract dotfiles; skipping"
-      return 0
-    }
-  else
-    run_guest_shell "$USER_NAME" \
-      "rm -rf ~/dotfiles && git clone --depth 1 --branch $(printf '%q' "$DOTFILES_BRANCH") $(printf '%q' "$DOTFILES_RESOLVED") ~/dotfiles" || {
-      warn "could not clone dotfiles; skipping"
-      return 0
-    }
-  fi
+  local state modules commit
+  state=$(dotfiles_guest_state)
+  case $state in
+    git)
+      ok "using existing git checkout at ~/dotfiles (not deleting it)"
+      if (( DOTFILES_UPDATE )); then
+        if run_guest_shell "$USER_NAME" \
+          'git -C "$HOME/dotfiles" diff --quiet --ignore-submodules -- && git -C "$HOME/dotfiles" diff --cached --quiet --ignore-submodules -- && git -C "$HOME/dotfiles" pull --ff-only'; then
+          ok "updated ~/dotfiles with git pull --ff-only"
+        else
+          warn "existing ~/dotfiles is dirty or could not be updated; using it as-is"
+        fi
+      fi
+      ;;
+    plain)
+      warn "~/dotfiles exists but is not a git checkout; using it as-is (nothing is deleted)"
+      ;;
+    missing|unknown)
+      if [[ $DOTFILES_IS_LOCAL == 1 ]]; then
+        info "cloning the local dotfiles checkout into ~/dotfiles"
+        stage_local_dotfiles || {
+          warn "could not stage the local dotfiles checkout; skipping"
+          return 0
+        }
+      else
+        run_guest_shell "$USER_NAME" \
+          "git clone --depth 1 --branch $(printf '%q' "$DOTFILES_BRANCH") $(printf '%q' "$DOTFILES_RESOLVED") ~/dotfiles" || {
+          warn "could not clone dotfiles from $DOTFILES_RESOLVED; skipping"
+          return 0
+        }
+      fi
+      ;;
+  esac
 
-  local modules="zsh bash-bridge prompt-omp terminal-kitty git"
-  if (( WITH_DEV )); then
+  modules="zsh bash-bridge prompt-omp terminal-kitty git"
+  if (( WITH_TOOLCHAIN )); then
     modules="zsh bash-bridge prompt-omp mise terminal-kitty git"
   fi
 
@@ -305,20 +472,28 @@ phase_dotfiles() {
     "cd ~/dotfiles && DOTFILES_SKIP_DEPS=1 DOTFILES_NO_SUDO=1 ./dotfiles --yes apply $modules" \
     || warn "dotfiles apply reported a problem; run it manually in the guest"
 
+  if (( ! DRY_RUN )); then
+    commit=$(run_guest_shell "$USER_NAME" \
+      'git -C "$HOME/dotfiles" rev-parse --short HEAD 2>/dev/null || true' 2>/dev/null || true)
+    if [[ -n $commit ]]; then
+      ok "dotfiles checkout: $commit"
+    fi
+  fi
+
   ok "dotfiles phase finished"
 }
 
 phase_launcher() {
-  info "Termux launcher and X11 preferences"
-
   local config
   config=$(cat <<EOF
 # brazo configuration (generated)
 BRAZO_DISTRO=$NAME
+BRAZO_DISTRO_FAMILY=$DISTRO
 BRAZO_USER=$USER_NAME
 BRAZO_RESOLUTION=$RESOLUTION
 BRAZO_DPI=$DPI
 BRAZO_GPU_MODE=$GPU_MODE
+BRAZO_THEME=$THEME
 EOF
 )
   printf '%s\n' "$config" | write_file_if_changed "$HOME/.config/brazo/config"
@@ -368,8 +543,6 @@ EOF
 }
 
 phase_verify() {
-  info "Verification"
-
   if (( DRY_RUN )); then
     ok "dry run complete; nothing was changed"
     return 0
@@ -409,18 +582,19 @@ phase_verify() {
     failures=$((failures + 1))
   fi
 
+  if (( WITH_DOTFILES )); then
+    if run_guest_shell "$USER_NAME" \
+      'test -r "$HOME/dotfiles/dotfiles" && (cd "$HOME/dotfiles" && ./dotfiles status >/dev/null)'; then
+      ok "dotfiles manifest is readable"
+    else
+      warn "dotfiles are incomplete; in the guest run: cd ~/dotfiles && ./dotfiles status"
+      failures=$((failures + 1))
+    fi
+  fi
+
   if (( failures )); then
     warn "$failures verification item(s) need attention"
   else
     ok "verification passed"
   fi
-
-  cat <<EOF
-
-Next:
-  1. Home screen -> Widgets -> Termux:Widget -> place it.
-  2. Tap "Brazo" to start. Use "Brazo-SAFE" if KGSL is unstable.
-  3. In the guest: cd ~/dotfiles && ./dotfiles status
-  4. Check the GPU mode: cat /tmp/runtime-\$(id -u)/gpu-mode
-EOF
 }

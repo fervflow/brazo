@@ -6,120 +6,254 @@
 DISTRO=${DISTRO:-debian}
 NAME=${NAME:-}
 USER_NAME=${USER_NAME:-}
-PROFILE=${PROFILE:-dev}
+PROFILE=${PROFILE:-toolchain}
+DISTRO_EXPLICIT=${DISTRO_EXPLICIT:-0}
+NAME_EXPLICIT=${NAME_EXPLICIT:-0}
+USER_EXPLICIT=${USER_EXPLICIT:-0}
 PROFILE_EXPLICIT=${PROFILE_EXPLICIT:-0}
-NO_DEV=${NO_DEV:-0}
+GPU_EXPLICIT=${GPU_EXPLICIT:-0}
+RESOLUTION_EXPLICIT=${RESOLUTION_EXPLICIT:-0}
+DPI_EXPLICIT=${DPI_EXPLICIT:-0}
+THEME_EXPLICIT=${THEME_EXPLICIT:-0}
+DOTFILES_SOURCE_EXPLICIT=${DOTFILES_SOURCE_EXPLICIT:-0}
+DOTFILES_BRANCH_EXPLICIT=${DOTFILES_BRANCH_EXPLICIT:-0}
+WITH_DOTFILES_EXPLICIT=${WITH_DOTFILES_EXPLICIT:-0}
+NO_TOOLCHAIN=${NO_TOOLCHAIN:-0}
 GPU_MODE=${GPU_MODE:-auto}
 RESOLUTION=${RESOLUTION:-1920x1200}
 DPI=${DPI:-120}
+THEME=${THEME:-catppuccin}
 DOTFILES_SOURCE=${DOTFILES_SOURCE:-auto}
 DOTFILES_BRANCH=${DOTFILES_BRANCH:-master}
+DOTFILES_UPDATE=${DOTFILES_UPDATE:-0}
 WITH_DOTFILES=${WITH_DOTFILES:-1}
-WITH_DEV=${WITH_DEV:-1}
+WITH_TOOLCHAIN=${WITH_TOOLCHAIN:-1}
 SKIP_STORAGE=${SKIP_STORAGE:-0}
 ADB_SERIAL=${ADB_SERIAL:-}
+TUI_MODE=${TUI_MODE:-auto}
+TUI_BACKEND=${TUI_BACKEND:-auto}
+TUI_RAN=${TUI_RAN:-0}
 
 usage() {
   cat <<'EOF'
 Usage: ./install.sh [options]
 
-Install a lean Linux development desktop in Termux + proot + Termux:X11.
+Install a lean Linux desktop in Termux + proot + Termux:X11.
+
+With no options in a terminal, the interactive wizard opens. Flags seed the
+wizard, and `--yes` or `--no-tui` keeps the old fully scriptable path.
 
 Options:
   --distro debian|arch      Guest distribution (default: debian)
   --name NAME               Container name (default: brazo-debian / brazo-arch)
-  --user NAME               Linux user inside the guest (required)
-  --profile lean|dev        Package/tool profile (default: dev)
+  --user NAME               Linux user inside the guest (default: guessed)
+  --profile lean|toolchain  Package/tool profile (default: toolchain)
   --gpu auto|kgsl|llvmpipe  Initial GPU policy (default: auto)
   --resolution WxH          Termux:X11 X root (default: 1920x1200)
   --dpi N                   X11 DPI (default: 120)
+  --theme NAME              Initial palette (default: catppuccin)
   --dotfiles PATH|URL|auto  Dotfiles source (default: auto; local path, else GitHub)
-  --dotfiles-branch NAME    Branch for a remote dotfiles clone
+  --dotfiles-branch NAME    Branch or tag for a remote clone
+  --dotfiles-update         Update an existing clean checkout with git pull --ff-only
   --no-dotfiles             Do not install dotfiles
-  --no-dev                  Skip mise toolchains, Playwright and opencode
+  --no-toolchain            Skip mise toolchains, Playwright and opencode
   --skip-storage            Do not run termux-setup-storage
   --skip-termux             Assume Termux packages are already installed
   --skip-android            Do not try adb-based Android settings
   --adb-serial SERIAL       Pick one adb device
-  --recreate                Remove and recreate an existing brazo container
-  -n, --dry-run             Print actions without changing anything
-  -y, --yes                 Answer yes to prompts
-      --force               Replace conflicting files after backing them up
+  --recreate                Back up and remove an existing brazo container
+  --tui                     Force the interactive wizard
+  --no-tui                  Disable the wizard (for scripts and tests)
+  --tui-backend gum|plain   Prompt backend (default: auto)
+  -n, --dry-run             Print actions, change nothing
+  -y, --yes                 Answer yes to prompts and skip the wizard
+      --force               Back up and replace conflicting files
       --verbose             Print commands
       --no-color            Disable colors
   -h, --help                Show this help
       --version             Show version
 
 Profiles:
-  lean  X11 + Awesome + terminal + shell + git. No editor/toolchains.
-  dev   lean + mise (Node/Python/pnpm) + Playwright Chromium + opencode.
+  lean       X11 + Awesome + terminal + shell + git.
+  toolchain  lean + mise (Node/Python/pnpm) + Playwright Chromium + opencode.
+
+`dev` and `--no-dev` remain accepted as deprecated aliases for `toolchain` and
+`--no-toolchain`.
 
 Editor, browser, media, document and image apps are not profile defaults. After
 the first boot, brazo-packages installs or removes them and brazo-settings
 switches the theme and wallpaper.
 
 Examples:
-  ./install.sh --dry-run --profile dev --user yourname
-  ./install.sh --distro debian --profile dev --user yourname
-  ./install.sh --distro arch --profile lean --gpu llvmpipe --user yourname
-  ./install.sh --profile dev --user yourname --dotfiles /home/fer/Projects/dotfiles
+  ./install.sh
+  ./install.sh --distro arch --profile lean
+  ./install.sh --dry-run --no-tui --user yourname
+  ./install.sh --profile toolchain --user yourname --dotfiles /home/fer/Projects/dotfiles
 EOF
 }
 
 parse_args() {
   while (( $# > 0 )); do
     case $1 in
-      --distro) shift; DISTRO=${1:-}; [[ -n $DISTRO ]] || die "--distro needs a value" ;;
-      --name) shift; NAME=${1:-}; [[ -n $NAME ]] || die "--name needs a value" ;;
-      --user) shift; USER_NAME=${1:-}; [[ -n $USER_NAME ]] || die "--user needs a value" ;;
+      --distro) shift; DISTRO=${1:-}; DISTRO_EXPLICIT=1; [[ -n $DISTRO ]] || die "--distro needs a value" ;;
+      --name) shift; NAME=${1:-}; NAME_EXPLICIT=1; [[ -n $NAME ]] || die "--name needs a value" ;;
+      --user) shift; USER_NAME=${1:-}; USER_EXPLICIT=1; [[ -n $USER_NAME ]] || die "--user needs a value" ;;
       --profile) shift; PROFILE=${1:-}; PROFILE_EXPLICIT=1; [[ -n $PROFILE ]] || die "--profile needs a value" ;;
-      --gpu) shift; GPU_MODE=${1:-}; [[ -n $GPU_MODE ]] || die "--gpu needs a value" ;;
-      --resolution) shift; RESOLUTION=${1:-}; [[ -n $RESOLUTION ]] || die "--resolution needs a value" ;;
-      --dpi) shift; DPI=${1:-}; [[ -n $DPI ]] || die "--dpi needs a value" ;;
-      --dotfiles) shift; DOTFILES_SOURCE=${1:-}; [[ -n $DOTFILES_SOURCE ]] || die "--dotfiles needs a value" ;;
-      --dotfiles-branch) shift; DOTFILES_BRANCH=${1:-}; [[ -n $DOTFILES_BRANCH ]] || die "--dotfiles-branch needs a value" ;;
-      --no-dotfiles) WITH_DOTFILES=0 ;;
-      --no-dev) NO_DEV=1 ;;
+      --gpu) shift; GPU_MODE=${1:-}; GPU_EXPLICIT=1; [[ -n $GPU_MODE ]] || die "--gpu needs a value" ;;
+      --resolution) shift; RESOLUTION=${1:-}; RESOLUTION_EXPLICIT=1; [[ -n $RESOLUTION ]] || die "--resolution needs a value" ;;
+      --dpi) shift; DPI=${1:-}; DPI_EXPLICIT=1; [[ -n $DPI ]] || die "--dpi needs a value" ;;
+      --theme) shift; THEME=${1:-}; THEME_EXPLICIT=1; [[ -n $THEME ]] || die "--theme needs a value" ;;
+      --dotfiles) shift; DOTFILES_SOURCE=${1:-}; DOTFILES_SOURCE_EXPLICIT=1; [[ -n $DOTFILES_SOURCE ]] || die "--dotfiles needs a value" ;;
+      --dotfiles-branch) shift; DOTFILES_BRANCH=${1:-}; DOTFILES_BRANCH_EXPLICIT=1; [[ -n $DOTFILES_BRANCH ]] || die "--dotfiles-branch needs a value" ;;
+      --dotfiles-update) DOTFILES_UPDATE=1 ;;
+      --no-dotfiles-update) DOTFILES_UPDATE=0 ;;
+      --no-dotfiles) WITH_DOTFILES=0; WITH_DOTFILES_EXPLICIT=1 ;;
+      --no-toolchain|--no-dev) NO_TOOLCHAIN=1 ;;
       --skip-storage) SKIP_STORAGE=1 ;;
       --skip-termux) SKIP_TERMUX=1 ;;
       --skip-android) SKIP_ANDROID=1 ;;
       --adb-serial) shift; ADB_SERIAL=${1:-}; [[ -n $ADB_SERIAL ]] || die "--adb-serial needs a value" ;;
       --recreate) RECREATE=1 ;;
+      --tui) TUI_MODE=on ;;
+      --no-tui) TUI_MODE=off ;;
+      --tui-backend) shift; TUI_BACKEND=${1:-}; [[ -n $TUI_BACKEND ]] || die "--tui-backend needs a value" ;;
       -n|--dry-run) DRY_RUN=1 ;;
       -y|--yes) YES=1 ;;
       --force) FORCE=1 ;;
       --verbose) VERBOSE=1 ;;
       --no-color) NO_COLOR=1 ;;
       -h|--help) usage; exit 0 ;;
-      --version) printf '%s\n' "brazo 0.1.0"; exit 0 ;;
+      --version) printf '%s\n' "brazo 0.2.0"; exit 0 ;;
       *) die "unknown option: $1 (see --help)" ;;
     esac
     shift
   done
+}
 
-  case $DISTRO in debian|arch) ;; *) die "unsupported distro: $DISTRO (use debian or arch)" ;; esac
-  [[ -n $USER_NAME ]] || die "choose a Linux user: --user NAME (there is no default)"
-  [[ $USER_NAME =~ ^[a-z_][a-z0-9_-]*$ ]] || die "invalid Linux user name: $USER_NAME"
-  case $PROFILE in lean|dev) ;; *) die "unsupported profile: $PROFILE (use lean or dev)" ;; esac
-  case $GPU_MODE in auto|kgsl|llvmpipe|virgl) ;; *) die "unsupported GPU mode: $GPU_MODE" ;; esac
-  [[ $RESOLUTION =~ ^[0-9]{3,5}x[0-9]{3,5}$ ]] || die "resolution must look like 1920x1200"
-  [[ $DPI =~ ^[0-9]{2,3}$ ]] || die "DPI must be a number"
+normalize_profile() {
+  case $PROFILE in
+    dev)
+      warn "profile 'dev' is deprecated; using 'toolchain'"
+      PROFILE=toolchain
+      ;;
+    toolchain|lean) ;;
+    *) die "unsupported profile: $PROFILE (use lean or toolchain)" ;;
+  esac
+
+  if (( NO_TOOLCHAIN )); then
+    WITH_TOOLCHAIN=0
+  elif [[ $PROFILE == lean ]]; then
+    WITH_TOOLCHAIN=0
+  else
+    WITH_TOOLCHAIN=1
+  fi
+}
+
+default_guest_user() {
+  local candidate=""
+
+  if [[ -n ${BRAZO_USER:-} ]]; then
+    candidate=$BRAZO_USER
+  fi
+
+  if [[ -z $candidate && -r $HOME/.config/brazo/config ]]; then
+    candidate=$(sed -n 's/^BRAZO_USER=//p' "$HOME/.config/brazo/config" | head -1)
+  fi
+
+  if [[ -z $candidate && -r $(state_dir)/answers.env ]]; then
+    candidate=$(sed -n 's/^BRAZO_USER=//p' "$(state_dir)/answers.env" | head -1)
+  fi
+
+  if [[ -z $candidate && -n ${USER:-} ]]; then
+    candidate=$USER
+  fi
+
+  # Termux exposes an Android UID such as u0_a123; it is not a useful guest
+  # username. Fall back to a stable, friendly default instead.
+  if [[ -n $candidate && $candidate != root && $candidate != u0_a* ]] &&
+     [[ $candidate =~ ^[a-z_][a-z0-9_-]*$ ]]; then
+    printf '%s\n' "$candidate"
+  else
+    printf 'brazo\n'
+  fi
+}
+
+load_session_defaults() {
+  local file line key value
+  file="$HOME/.config/brazo/config"
+  [[ -r $file ]] || return 0
+
+  while IFS='=' read -r key value; do
+    value=${value%$'\r'}
+    case $key in
+      BRAZO_DISTRO) if (( ! NAME_EXPLICIT )) && [[ -n $value ]]; then NAME=$value; fi ;;
+      BRAZO_DISTRO_FAMILY) if (( ! DISTRO_EXPLICIT )) && [[ -n $value ]]; then DISTRO=$value; fi ;;
+      BRAZO_GPU_MODE) if (( ! GPU_EXPLICIT )) && [[ -n $value ]]; then GPU_MODE=$value; fi ;;
+      BRAZO_RESOLUTION) if (( ! RESOLUTION_EXPLICIT )) && [[ -n $value ]]; then RESOLUTION=$value; fi ;;
+      BRAZO_DPI) if (( ! DPI_EXPLICIT )) && [[ -n $value ]]; then DPI=$value; fi ;;
+      BRAZO_THEME) if (( ! THEME_EXPLICIT )) && [[ -n $value ]]; then THEME=$value; fi ;;
+    esac
+  done < "$file"
+}
+
+load_answers() {
+  local file line key value
+  file="$(state_dir)/answers.env"
+  [[ -r $file ]] || return 0
+
+  while IFS='=' read -r key value; do
+    value=${value%$'\r'}
+    case $key in
+      BRAZO_DISTRO) (( DISTRO_EXPLICIT )) || DISTRO=$value ;;
+      BRAZO_NAME) (( NAME_EXPLICIT )) || NAME=$value ;;
+      BRAZO_USER) (( USER_EXPLICIT )) || USER_NAME=$value ;;
+      BRAZO_PROFILE) (( PROFILE_EXPLICIT )) || PROFILE=$value ;;
+      BRAZO_GPU_MODE) (( GPU_EXPLICIT )) || GPU_MODE=$value ;;
+      BRAZO_RESOLUTION) (( RESOLUTION_EXPLICIT )) || RESOLUTION=$value ;;
+      BRAZO_DPI) (( DPI_EXPLICIT )) || DPI=$value ;;
+      BRAZO_THEME) (( THEME_EXPLICIT )) || THEME=$value ;;
+      BRAZO_DOTFILES_SOURCE) (( DOTFILES_SOURCE_EXPLICIT )) || DOTFILES_SOURCE=$value ;;
+      BRAZO_DOTFILES_BRANCH) (( DOTFILES_BRANCH_EXPLICIT )) || DOTFILES_BRANCH=$value ;;
+      BRAZO_WITH_DOTFILES) (( WITH_DOTFILES_EXPLICIT )) || WITH_DOTFILES=$value ;;
+    esac
+  done < "$file"
+}
+
+resolve_defaults() {
+  normalize_profile
+
+  if [[ -z $USER_NAME ]]; then
+    USER_NAME=$(default_guest_user)
+  fi
   if [[ -z $NAME ]]; then
     NAME="brazo-$DISTRO"
   fi
+  if [[ -z $DOTFILES_SOURCE ]]; then
+    DOTFILES_SOURCE=auto
+  fi
+}
+
+validate_config() {
+  case $DISTRO in debian|arch) ;; *) die "unsupported distro: $DISTRO (use debian or arch)" ;; esac
+  [[ -n $USER_NAME ]] || die "choose a Linux user: --user NAME"
+  [[ $USER_NAME != root ]] || die "do not use root as the guest desktop user"
+  [[ $USER_NAME =~ ^[a-z_][a-z0-9_-]*$ ]] || die "invalid Linux user name: $USER_NAME"
+  case $PROFILE in lean|toolchain) ;; *) die "unsupported profile: $PROFILE (use lean or toolchain)" ;; esac
+  case $GPU_MODE in auto|kgsl|llvmpipe|virgl) ;; *) die "unsupported GPU mode: $GPU_MODE" ;; esac
+  [[ $RESOLUTION =~ ^[0-9]{3,5}x[0-9]{3,5}$ ]] || die "resolution must look like 1920x1200"
+  [[ $DPI =~ ^[0-9]{2,3}$ ]] || die "DPI must be a number"
+  [[ $THEME =~ ^[A-Za-z0-9._-]+$ ]] || die "invalid theme name: $THEME"
+  [[ -f $ROOT_DIR/payload/themes/$THEME/colors.toml ]] || die "unknown theme: $THEME"
   [[ $NAME =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "invalid container name: $NAME"
-
-  if (( ! PROFILE_EXPLICIT )); then
-    info "profile: dev (default; use --profile lean to change)"
+  [[ $WITH_DOTFILES == 0 || $WITH_DOTFILES == 1 ]] || die "invalid dotfiles toggle: $WITH_DOTFILES"
+  [[ $DOTFILES_UPDATE == 0 || $DOTFILES_UPDATE == 1 ]] || die "invalid dotfiles update toggle: $DOTFILES_UPDATE"
+  if (( WITH_DOTFILES )); then
+    [[ -n $DOTFILES_BRANCH ]] || die "dotfiles branch must not be empty"
+    if [[ $DOTFILES_SOURCE != auto && $DOTFILES_SOURCE != *://* && $DOTFILES_SOURCE != git@* && ! -d $DOTFILES_SOURCE ]]; then
+      die "dotfiles source is not a URL or directory: $DOTFILES_SOURCE"
+    fi
   fi
-
-  if (( NO_DEV )); then
-    WITH_DEV=0
-  elif [[ $PROFILE == lean ]]; then
-    WITH_DEV=0
-  else
-    WITH_DEV=1
-  fi
+  case $TUI_BACKEND in auto|gum|plain) ;; *) die "unsupported TUI backend: $TUI_BACKEND (use auto, gum or plain)" ;; esac
 }
 
 resolved_config() {
@@ -131,8 +265,11 @@ profile:      $PROFILE
 gpu:          $GPU_MODE
 resolution:   $RESOLUTION
 dpi:          $DPI
+theme:        $THEME
 dotfiles:     $([[ $WITH_DOTFILES == 1 ]] && printf '%s' "$DOTFILES_SOURCE" || printf 'disabled')
 dotfiles ref: $DOTFILES_BRANCH
+dotfiles upd: $([[ $DOTFILES_UPDATE == 1 ]] && printf yes || printf no)
+toolchain:    $([[ $WITH_TOOLCHAIN == 1 ]] && printf yes || printf no)
 dry run:      $([[ $DRY_RUN == 1 ]] && printf yes || printf no)
 EOF
 }

@@ -45,7 +45,7 @@ done < <(find "$ROOT" -path "$ROOT/.git" -prune -o -type f \
      -o -name 'start-awesome' -o -name 'brazo-theme' -o -name 'brazo-doctor' \
      -o -name 'brazo-settings' -o -name 'brazo-packages' -o -name 'code-wrapper' \
      -o -name 'kitty-wrapper' -o -name 'helium-wrapper' -o -name 'brazo-mesa' \
-     -o -name 'autostart.sh' -o -name 'setup-*' -o -name 'dev.sh' \) -print0)
+     -o -name 'autostart.sh' -o -name 'setup-*' -o -name 'toolchain.sh' \) -print0)
 
 # --- python syntax ----------------------------------------------------------
 
@@ -70,10 +70,23 @@ check "catppuccin gtk3 colors generated" grep -q '^@define-color theme_bg_color 
 check "catppuccin gtk3 import added" grep -q '@import url("brazo-colors.css");' "$theme_home/.config/gtk-3.0/gtk.css"
 check "catppuccin gtk4 colors generated" grep -q '^@define-color theme_bg_color #1e1e2e;$' "$theme_home/.config/gtk-4.0/brazo-colors.css"
 check "catppuccin gtk dark preference" grep -q '^gtk-application-prefer-dark-theme=1$' "$theme_home/.config/gtk-3.0/settings.ini"
+check_not "alacritty fragment is skipped when alacritty is absent" test -e "$theme_home/.config/alacritty/theme.toml"
+mkdir -p "$theme_home/.config/alacritty"
+python3 "$ROOT/payload/guest/theme-to-awesome.py" \
+  --theme-dir "$ROOT/payload/themes" --name catppuccin --home "$theme_home" >/dev/null
+check "alacritty fragment is generated when its config exists" test -f "$theme_home/.config/alacritty/theme.toml"
+check "alacritty fragment has catppuccin background" grep -q '^background = "#1e1e2e"$' "$theme_home/.config/alacritty/theme.toml"
+check "alacritty fragment has normal palette" grep -Fqx '[colors.normal]' "$theme_home/.config/alacritty/theme.toml"
+check "alacritty fragment has bright palette" grep -Fqx '[colors.bright]' "$theme_home/.config/alacritty/theme.toml"
 python3 "$ROOT/payload/guest/theme-to-awesome.py" \
   --theme-dir "$ROOT/payload/themes" --name catppuccin --home "$theme_home" >/dev/null
 check "gtk import is idempotent" test "$(grep -c '@import url("brazo-colors.css");' "$theme_home/.config/gtk-3.0/gtk.css")" = 1
 check "gtk dark key is idempotent" test "$(grep -c '^gtk-application-prefer-dark-theme=' "$theme_home/.config/gtk-3.0/settings.ini")" = 1
+check "alacritty fragment is idempotent" test "$(grep -Fxc '[colors.normal]' "$theme_home/.config/alacritty/theme.toml")" = 1
+rm -rf "$theme_home/.config/alacritty"
+python3 "$ROOT/payload/guest/theme-to-awesome.py" \
+  --theme-dir "$ROOT/payload/themes" --name catppuccin --home "$theme_home" >/dev/null
+check "uninstalled alacritty fragment is removed" test ! -e "$theme_home/.config/alacritty/theme.toml"
 
 python3 "$ROOT/payload/guest/theme-to-awesome.py" \
   --theme-dir "$ROOT/payload/themes" --name daybreak --home "$theme_home" >/dev/null
@@ -138,7 +151,8 @@ check "package catalog ids and labels are nonempty" bash -c \
 BRAZO_CATALOG="$catalog" bash "$ROOT/payload/guest/brazo-packages" --list > "$TMP/packages-list"
 check "package list prints system category" grep -q '^system' "$TMP/packages-list"
 check "package list marks external entries" grep -q 'external' "$TMP/packages-list"
-BRAZO_CATALOG="$catalog" bash "$ROOT/payload/guest/brazo-packages" --dump editor > "$TMP/editor-rows"
+BRAZO_CATALOG="$catalog" BRAZO_DISTRO_OVERRIDE=debian \
+  bash "$ROOT/payload/guest/brazo-packages" --dump editor > "$TMP/editor-rows"
 check "package menu rows are tab-separated" bash -c   "awk -F'\t' 'NF != 3 { exit 1 }' '$TMP/editor-rows'"
 check "package menu marks external rows" grep -q 'VS Code \[external\]' "$TMP/editor-rows"
 check "brazo-settings has help" bash "$ROOT/payload/guest/brazo-settings" --help >/dev/null
@@ -313,39 +327,138 @@ check "awesome old block gains file manager" grep -q 'awful.spawn("pcmanfm")' "$
 
 # --- dry-run plan -----------------------------------------------------------
 check "help exits successfully" bash -c "cd '$ROOT' && ./install.sh --help >/dev/null"
-check "version prints" bash -c "cd '$ROOT' && ./install.sh --version | grep -qx 'brazo 0.1.0'"
+check "version prints" bash -c "cd '$ROOT' && ./install.sh --version | grep -qx 'brazo 0.2.0'"
 
 # The host is not an Android tablet; BRAZO_TEST_MODE bypasses the hardware
 # checks, and skip flags keep the dry run read-only.
 (
   cd "$ROOT"
   BRAZO_TEST_MODE=1 ./install.sh \
-    --dry-run --distro debian --name debian --user dev \
-    --skip-termux --skip-android --no-dotfiles --no-dev
+    --dry-run --no-tui --distro debian --name debian --user testuser \
+    --skip-termux --skip-android --no-dotfiles --no-toolchain
 ) >"$TMP/dryrun.log" 2>&1
 check "dry-run exits successfully" test $? -eq 0
 check "dry-run prints a plan" grep -q '\[plan\]' "$TMP/dryrun.log"
-check "dev is the default profile" grep -q '^profile:      dev$' "$TMP/dryrun.log"
+check "toolchain is the default profile" grep -q '^profile:      toolchain$' "$TMP/dryrun.log"
+check "catppuccin is the default theme" grep -q '^theme:        catppuccin$' "$TMP/dryrun.log"
 check "dotfiles default branch is master" grep -q '^dotfiles ref: master$' "$TMP/dryrun.log"
 check "dry-run does not write a real config" test ! -e "$HOME/.config/brazo/config"
 
-if ( cd "$ROOT" && ./install.sh --dry-run --distro debian --name debian \
-      --profile lean --skip-termux --skip-android --no-dotfiles >/dev/null 2>&1 ); then
-  printf 'FAIL user is required\n' >&2
-  fail=$((fail + 1))
-else
-  printf 'ok   user is required\n'
-  pass=$((pass + 1))
-fi
+# The guest user is guessed when --user is omitted.
+(
+  cd "$ROOT"
+  USER=testuser BRAZO_STATE_DIR="$TMP/guess-state" BRAZO_TEST_MODE=1 ./install.sh \
+    --dry-run --no-tui --distro debian --name debian \
+    --skip-termux --skip-android --no-dotfiles --no-toolchain
+) >"$TMP/guess.log" 2>&1
+check "guest user is guessed" grep -q '^user:         testuser$' "$TMP/guess.log"
 
-if ( cd "$ROOT" && ./install.sh --dry-run --profile full --user dev \
-      --skip-termux --skip-android --no-dotfiles --no-dev >/dev/null 2>&1 ); then
+# Backward-compatible aliases still work, but map to toolchain.
+(
+  cd "$ROOT"
+  BRAZO_TEST_MODE=1 ./install.sh \
+    --dry-run --no-tui --distro debian --name debian --user testuser \
+    --profile dev --skip-termux --skip-android --no-dotfiles
+) >"$TMP/alias.log" 2>&1
+check "dev alias maps to toolchain" grep -q '^profile:      toolchain$' "$TMP/alias.log"
+check "dev alias warns about deprecation" grep -q "profile 'dev' is deprecated" "$TMP/alias.log"
+
+if ( cd "$ROOT" && ./install.sh --dry-run --no-tui --profile full --user testuser \
+      --skip-termux --skip-android --no-dotfiles --no-toolchain >/dev/null 2>&1 ); then
   printf 'FAIL full profile was removed\n' >&2
   fail=$((fail + 1))
 else
   printf 'ok   full profile is gone\n'
   pass=$((pass + 1))
 fi
+
+if ( cd "$ROOT" && ./install.sh --dry-run --no-tui --user root \
+      --skip-termux --skip-android --no-dotfiles --no-toolchain >/dev/null 2>&1 ); then
+  printf 'FAIL root guest user is rejected\n' >&2
+  fail=$((fail + 1))
+else
+  printf 'ok   root guest user is rejected\n'
+  pass=$((pass + 1))
+fi
+
+# Theme, dotfiles flags and aliases are part of the non-TUI contract.
+(
+  cd "$ROOT"
+  BRAZO_TEST_MODE=1 ./install.sh --dry-run --no-tui \
+    --distro debian --name debian --user testuser --theme daybreak \
+    --dotfiles-update --no-dev --skip-termux --skip-android \
+    --no-dotfiles >"$TMP/flags.log" 2>&1
+)
+check "theme flag is resolved" grep -q '^theme:        daybreak$' "$TMP/flags.log"
+check "dotfiles update flag is resolved" grep -q '^dotfiles upd: yes$' "$TMP/flags.log"
+check "no-dev alias disables the toolchain" grep -q '^toolchain:    no$' "$TMP/flags.log"
+
+# --tui is a no-op without a TTY; it must not hang a script or CI.
+timeout 15s bash -c "cd '$ROOT' && BRAZO_TEST_MODE=1 ./install.sh --tui --dry-run \
+  --distro debian --name debian --user testuser --skip-termux --skip-android \
+  --no-dotfiles --no-toolchain < /dev/null" >"$TMP/tui-nontty.log" 2>&1
+check "--tui bypasses safely without a TTY" test $? -eq 0
+
+check "unknown theme is rejected" bash -c \
+  "cd '$ROOT' && ./install.sh --dry-run --no-tui --theme nope --user testuser \
+   --skip-termux --skip-android --no-dotfiles --no-toolchain >/dev/null 2>&1; test \$? -ne 0"
+
+plain_choice=$(printf '2\n' | bash -c \
+  "source '$ROOT/lib/common.sh'; source '$ROOT/lib/tui.sh'; TUI_BACKEND=plain; tui_menu Pick one two" 2>/dev/null)
+check "plain menu returns only the selection" test "$plain_choice" = two
+
+(
+  cd "$ROOT"
+  BRAZO_TEST_MODE=1 ./install.sh --dry-run --no-tui --no-color \
+    --distro debian --name debian --user testuser \
+    --skip-termux --skip-android --no-dotfiles --no-toolchain
+) >"$TMP/no-color.log" 2>&1
+check_not "no-color disables ANSI output" grep -q $'\033' "$TMP/no-color.log"
+
+# Existing session config and saved answers seed the wizard; explicit flags win.
+(
+  export HOME="$TMP/defaults-home"
+  export XDG_STATE_HOME="$TMP/defaults-state"
+  mkdir -p "$HOME/.config/brazo" "$XDG_STATE_HOME/brazo"
+  printf 'BRAZO_DISTRO=existing-container\nBRAZO_DISTRO_FAMILY=arch\nBRAZO_GPU_MODE=kgsl\nBRAZO_RESOLUTION=1600x1024\nBRAZO_DPI=140\nBRAZO_THEME=daybreak\n' \
+    > "$HOME/.config/brazo/config"
+  printf 'BRAZO_NAME=answer-container\nBRAZO_GPU_MODE=llvmpipe\nBRAZO_THEME=everforest\n' \
+    > "$XDG_STATE_HOME/brazo/answers.env"
+  # shellcheck source=/dev/null
+  source "$ROOT/lib/common.sh"
+  # shellcheck source=/dev/null
+  source "$ROOT/lib/args.sh"
+  load_session_defaults
+  load_answers
+  printf '%s|%s|%s|%s|%s|%s\n' "$NAME" "$GPU_MODE" "$RESOLUTION" "$DPI" "$THEME" "$DISTRO"
+  GPU_MODE=auto
+  GPU_EXPLICIT=1
+  load_answers
+  printf 'explicit|%s\n' "$GPU_MODE"
+) >"$TMP/defaults.log" 2>&1
+check "session config preselects the container" grep -q '^answer-container|' "$TMP/defaults.log"
+check "saved answers override the session config" grep -q '^answer-container|llvmpipe|1600x1024|140|everforest|arch$' "$TMP/defaults.log"
+check "explicit flags survive saved answers" grep -q '^explicit|auto$' "$TMP/defaults.log"
+
+# --- brazo/dotfiles boundary ------------------------------------------------
+
+mkdir -p "$TMP/local-dotfiles"
+printf '#!/bin/sh\nexit 0\n' > "$TMP/local-dotfiles/dotfiles"
+chmod +x "$TMP/local-dotfiles/dotfiles"
+(
+  cd "$ROOT"
+  BRAZO_TEST_MODE=1 ./install.sh --dry-run --no-tui \
+    --distro debian --name debian --user testuser \
+    --dotfiles "$TMP/local-dotfiles" --skip-termux --skip-android --no-toolchain
+) >"$TMP/local-dotfiles.log" 2>&1
+check "local dotfiles source is staged" grep -q 'cloning the local dotfiles checkout' "$TMP/local-dotfiles.log"
+check_not "local dotfiles staging never deletes the checkout" grep -q 'rm -rf ~/dotfiles' "$TMP/local-dotfiles.log"
+
+check "dotfiles contract exists" test -f "$ROOT/docs/dotfiles-contract.md"
+check "contract documents the clone policy" grep -q 'never deleted' "$ROOT/docs/dotfiles-contract.md"
+check "contract documents the module list" grep -q 'terminal-kitty git' "$ROOT/docs/dotfiles-contract.md"
+check_not "installer never deletes the dotfiles checkout" grep -q 'rm -rf ~/dotfiles' "$ROOT/lib/phases.sh"
+check "wizard docs exist" test -f "$ROOT/docs/tui.md"
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 (( fail == 0 ))

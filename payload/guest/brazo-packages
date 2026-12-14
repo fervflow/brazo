@@ -62,15 +62,22 @@ if [[ $MODE == list ]]; then
   exit 0
 fi
 
-if [[ -r /etc/os-release ]]; then
-  # shellcheck disable=SC1091
-  . /etc/os-release
+if [[ -n ${BRAZO_DISTRO_OVERRIDE:-} ]]; then
+  case $BRAZO_DISTRO_OVERRIDE in
+    debian|arch) DISTRO=$BRAZO_DISTRO_OVERRIDE ;;
+    *) echo "brazo-packages: invalid BRAZO_DISTRO_OVERRIDE: $BRAZO_DISTRO_OVERRIDE" >&2; exit 1 ;;
+  esac
+else
+  if [[ -r /etc/os-release ]]; then
+    # shellcheck disable=SC1091
+    . /etc/os-release
+  fi
+  case " ${ID:-} ${ID_LIKE:-} " in
+    *" arch "*) DISTRO=arch ;;
+    *" debian "*|*" ubuntu "*) DISTRO=debian ;;
+    *) echo "brazo-packages: unsupported distribution (${ID:-unknown})" >&2; exit 1 ;;
+  esac
 fi
-case " ${ID:-} ${ID_LIKE:-} " in
-  *" arch "*) DISTRO=arch ;;
-  *" debian "*|*" ubuntu "*) DISTRO=debian ;;
-  *) echo "brazo-packages: unsupported distribution (${ID:-unknown})" >&2; exit 1 ;;
-esac
 
 case $DISTRO in
   debian) PKGCOL=5 ;;
@@ -618,9 +625,10 @@ remove_external() {
 
 confirm_and_install() {
   local line id label pkg kind p hint
-  local -a pkgs=() external_actions=() external_hints=() parts=()
+  local -a pkgs=() external_actions=() external_hints=() parts=() installed_ids=()
   for line in "$@"; do
     IFS=$'\t' read -r id label pkg kind <<<"$line"
+    installed_ids+=("$id")
     if [[ $kind == external ]]; then
       if external_installable "$id"; then
         external_actions+=("$id")
@@ -681,6 +689,12 @@ confirm_and_install() {
 
   echo
   echo "brazo-packages: installation finished"
+  if [[ " ${installed_ids[*]} " == *" alacritty "* ]]; then
+    echo
+    echo "Alacritty palette: as the desktop user, run brazo-settings and pick Theme"
+    echo "(or brazo-theme --current) to generate ~/.config/alacritty/theme.toml."
+    echo "Then apply the personal config: cd ~/dotfiles && ./dotfiles apply terminal-alacritty"
+  fi
   pause "Press Enter to return to the category."
 }
 

@@ -7,8 +7,25 @@ reasons; several choices look odd in isolation and will regress if rewritten as
 
 ## Invariants
 
-- `lean` and `dev` are the only profiles. Editors, browsers, media players and
+- `lean` and `toolchain` are the only profiles. Editors, browsers, media players and
   document/image viewers stay out of profile defaults; they live in the catalog.
+  `dev`/`--no-dev` are deprecated aliases only.
+- `./install.sh` on a TTY opens the wizard. Non-TTY, `--yes` and `--no-tui` must
+  bypass it. Flags seed the wizard; they never require the user to remember them.
+- The wizard never preselects destructive choices: recreate, force, dry run and
+  verbose stay off unless chosen explicitly. Recreate/force require confirmation.
+- The wizard has no app checklist. Apps stay in `brazo-packages` so the two
+  profiles remain the only install profiles.
+- gum is optional. Missing gum, a failed install or `--tui-backend plain` falls
+  back to the plain wizard. The flag-only path must remain dependency-free.
+- On Termux, invoke gum through `/system/bin/env -u LD_PRELOAD` (see
+  `_tui_gum`); `libtermux-exec` mangles gum's argv under bash otherwise.
+- brazo consumes dotfiles as an external Git repository. Never vendor the source
+  or delete `~/dotfiles`; reuse it, and update only with `git pull --ff-only` on
+  a clean tree. The contract is `docs/dotfiles-contract.md`.
+- brazo owns palette fragments; dotfiles owns personal terminal settings. Kitty
+  colors and Alacritty `theme.toml` are brazo; typography/opacity/imports are
+  dotfiles.
 - The window-manager modifier is left Alt (`Mod1`). `Alt+r` is the reliable rofi
   binding because HyperOS claims `Alt+d`. Do not switch to Super.
 - Kitty's wrapper must keep the llvmpipe softpipe fallback. Stock Mesa/llvmpipe
@@ -32,8 +49,10 @@ reasons; several choices look odd in isolation and will regress if rewritten as
 
 ## Before committing
 
-- Run `./tests/run.sh`; it must pass (currently 167 checks).
+- Run `./tests/run.sh`; it must pass (currently 197 checks).
 - Run `bash -n` is part of the suite; Python files are `py_compile`d.
+- Automated install tests must pass `--no-tui`; TUI behavior is verified manually
+  in a TTY and on the tablet.
 - When a decision or measurement changes, update `docs/decisions.md`, the
   relevant README/docs page and the tests together.
 - Device-only behavior (KGSL, browser/Electron, touch) still needs a real

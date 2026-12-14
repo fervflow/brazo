@@ -7,7 +7,7 @@ system	gnome-disk-utility	Disks	GNOME disk and partition utility	gnome-disk-util
 system	baobab	Disk Usage Analyzer	Graphical disk usage browser	baobab	baobab	repo	
 system	papirus	Papirus Icons	Popular icon theme	papirus-icon-theme	papirus-icon-theme	repo	
 system	mesa-kgsl	Mesa KGSL overlay	Hardware acceleration for Adreno GPUs; installs the lfdevs Mesa 27 overlay			external	Debian 13/Arch; needs /dev/kgsl-3d0; remove reinstalls distro Mesa
-ai	opencode	OpenCode	Coding agent TUI; the dev profile installs it			external	Run the dev profile, or: curl -fsSL https://opencode.ai/v2/install | bash
+ai	opencode	OpenCode	Coding agent TUI; the toolchain profile installs it			external	Run the toolchain profile, or: curl -fsSL https://opencode.ai/v2/install | bash
 ai	llama-cpp	llama.cpp	Local LLM inference		llama-cpp	repo	Arch only; Debian: build from source
 ai	ollama	Ollama	Local model server and runner		ollama	repo	Arch only; Debian: use the official installer
 ai	llm	LLM	CLI for prompts and models	llm		repo	Debian only; Arch: AUR llm

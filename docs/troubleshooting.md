@@ -8,9 +8,39 @@ Run it in the Termux app, not on a laptop shell. For a read-only plan on a
 laptop, use:
 
 ```bash
-BRAZO_TEST_MODE=1 ./install.sh --dry-run --profile lean --user dev --distro debian --name brazo-debian \
-  --skip-termux --skip-android --no-dotfiles --no-dev
+BRAZO_TEST_MODE=1 ./install.sh --no-tui --dry-run --profile lean --user testuser \
+  --distro debian --name debian --skip-termux --skip-android \
+  --no-dotfiles --no-toolchain
 ```
+
+### The wizard did not open
+
+The wizard requires a TTY. It is also skipped by `--yes` and `--no-tui`, and by
+any non-TTY stdin (pipes, CI, tests). Run `./install.sh` directly in Termux, or
+remove those flags.
+
+### The wizard is plain instead of gum
+
+`gum` is optional. The installer tries to install it from Termux, then falls back
+to the numbered plain wizard. Force the behavior with `--tui-backend gum` or
+`--tui-backend plain`; use `--no-tui` for automation.
+
+### The wizard layout is cramped or symbols are broken
+
+Rotate to landscape or use a wider terminal. Set `BRAZO_ASCII=1` for ASCII
+symbols, or `--no-color`/`NO_COLOR=1` to disable styling. The plain backend is
+available with `--tui-backend plain`.
+
+### Reset the wizard defaults
+
+Delete `~/.local/state/brazo/answers.env`. The installer then derives defaults
+from detection, existing containers and `~/.config/brazo/config` again.
+Destructive choices such as recreate, force, dry run and verbose are never saved.
+
+### Where is the install log?
+
+`~/.local/state/brazo/logs/install-<timestamp>.log`. A failed phase prints the
+path again. The wizard’s review screen shows warnings before anything changes.
 
 ### Mod shortcuts trigger Android
 
@@ -103,10 +133,13 @@ through the Termux `Brazo-Packages` shortcut, which uses
 Install `termux-x11-sharedUid-release.apk` from the nightly release, then open it
 once. The companion package is `termux-x11-nightly`.
 
-### `choose a Linux user: --user NAME`
+### The guessed guest user is wrong
 
-There is no default guest user. Add `--user yourname` (lowercase, no spaces).
-The profile still defaults to `dev`; use `--profile lean` to change it.
+The wizard defaults to `brazo` on Termux because `whoami` is an Android UID such
+as `u0_a123`, not a Linux user. Edit the field in the wizard, or pass
+`--user yourname` (lowercase, no spaces). An existing
+`~/.config/brazo/config` or saved answers are used before the fallback. The
+profile still defaults to `toolchain`; use `--profile lean` to change it.
 
 ### `proot-distro is missing`
 

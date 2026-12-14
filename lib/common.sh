@@ -3,7 +3,7 @@
 #
 # Shared helpers for the brazo installer.
 
-if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
+if [[ -t 1 ]] && [[ -z ${NO_COLOR:-} || ${NO_COLOR:-} == 0 ]]; then
   C_RESET=$'\033[0m'
   C_BOLD=$'\033[1m'
   C_BLUE=$'\033[1;34m'
@@ -21,19 +21,59 @@ else
   C_DIM=""
 fi
 
+disable_colors() {
+  export NO_COLOR=1
+  C_RESET=""
+  C_BOLD=""
+  C_BLUE=""
+  C_GREEN=""
+  C_YELLOW=""
+  C_RED=""
+  C_DIM=""
+  TUI_ACCENT=""
+  TUI_SUCCESS=""
+  TUI_WARN=""
+  TUI_ERROR=""
+  TUI_MUTED=""
+  TUI_TEXT=""
+  TUI_BOLD=""
+  TUI_RESET=""
+}
+
 DRY_RUN=${DRY_RUN:-0}
+NO_COLOR=${NO_COLOR:-0}
 YES=${YES:-0}
 FORCE=${FORCE:-0}
 VERBOSE=${VERBOSE:-0}
 SKIP_TERMUX=${SKIP_TERMUX:-0}
 SKIP_ANDROID=${SKIP_ANDROID:-0}
 RECREATE=${RECREATE:-0}
+WARN_COUNT=${WARN_COUNT:-0}
+ERROR_COUNT=${ERROR_COUNT:-0}
 
 log() { printf '%s\n' "$*"; }
-info() { printf '%s==>%s %s\n' "$C_BLUE" "$C_RESET" "$*"; }
-ok() { printf '%sOK%s %s\n' "$C_GREEN" "$C_RESET" "$*"; }
-warn() { printf '%sWARN%s %s\n' "$C_YELLOW" "$C_RESET" "$*" >&2; }
-error() { printf '%sERROR%s %s\n' "$C_RED" "$C_RESET" "$*" >&2; }
+info() {
+  printf '%s%s%s %s\n' \
+    "${TUI_ACCENT:-$C_BLUE}" "${TUI_SYM_SECTION:-==>}" "${TUI_RESET:-$C_RESET}" "$*"
+}
+ok() {
+  printf '%s%s%s %s\n' \
+    "${TUI_SUCCESS:-$C_GREEN}" "${TUI_SYM_OK:-OK}" "${TUI_RESET:-$C_RESET}" "$*"
+}
+warn() {
+  WARN_COUNT=$((WARN_COUNT + 1))
+  printf '%s%s%s %s\n' \
+    "${TUI_WARN:-$C_YELLOW}" "${TUI_SYM_WARN:-WARN}" "${TUI_RESET:-$C_RESET}" "$*" >&2
+}
+error() {
+  ERROR_COUNT=$((ERROR_COUNT + 1))
+  printf '%s%s%s %s\n' \
+    "${TUI_ERROR:-$C_RED}" "${TUI_SYM_ERROR:-ERROR}" "${TUI_RESET:-$C_RESET}" "$*" >&2
+}
+detail() {
+  printf '  %s%s%s %s\n' \
+    "${TUI_MUTED:-$C_DIM}" "${TUI_SYM_BULLET:-•}" "${TUI_RESET:-$C_RESET}" "$*"
+}
 die() { error "$*"; exit 1; }
 
 have() { command -v -- "$1" >/dev/null 2>&1; }

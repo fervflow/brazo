@@ -30,6 +30,7 @@ install_nerd_font() {
 
 backup_if_exists "$BRAZO_HOME/.Xresources"
 backup_if_exists "$BRAZO_CONFIG/kitty/kitty.conf"
+backup_if_exists "$BRAZO_CONFIG/alacritty/theme.toml"
 backup_if_exists "$BRAZO_CONFIG/awesome/theme.lua"
 backup_if_exists "$BRAZO_CONFIG/awesome/autostart.sh"
 backup_if_exists "$BRAZO_CONFIG/picom/picom.conf"
@@ -215,7 +216,7 @@ fi
 # Generate the initial palette and wallpaper pointer.
 python3 "$BRAZO_LIB/theme-to-awesome.py" \
   --theme-dir "$BRAZO_THEME_ROOT" \
-  --name catppuccin \
+  --name "$BRAZO_THEME" \
   --home "$BRAZO_HOME"
 
 if HOME="$BRAZO_HOME" awesome -c "$BRAZO_CONFIG/awesome/rc.lua" -k; then
