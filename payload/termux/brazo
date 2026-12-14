@@ -19,7 +19,7 @@ export TMPDIR
 
 cleanup() {
   pkill -f com.termux.x11.CmdEntryPoint 2>/dev/null || true
-  pkill -x termux-x11 2>/dev/null || true
+  pkill -f termux-x11 2>/dev/null || true
   pulseaudio --kill 2>/dev/null || true
   termux-wake-unlock 2>/dev/null || true
 }
