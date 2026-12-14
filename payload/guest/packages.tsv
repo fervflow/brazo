@@ -1,0 +1,65 @@
+# slate optional package catalog
+# category<TAB>id<TAB>label<TAB>description<TAB>debian<TAB>arch<TAB>kind<TAB>hint
+# kind is repo or external. External entries are listed for comparison and are
+# not installed by slate-packages yet; the hint says where to get them.
+system	gnome-system-monitor	System Monitor	GNOME resource monitor	gnome-system-monitor	gnome-system-monitor	repo	
+system	gnome-disk-utility	Disks	GNOME disk and partition utility	gnome-disk-utility	gnome-disk-utility	repo	
+system	baobab	Disk Usage Analyzer	Graphical disk usage browser	baobab	baobab	repo	
+system	papirus	Papirus Icons	Popular icon theme	papirus-icon-theme	papirus-icon-theme	repo	
+ai	opencode	OpenCode	Coding agent TUI; the dev profile installs it			external	Run the dev profile, or: curl -fsSL https://opencode.ai/v2/install | bash
+ai	llama-cpp	llama.cpp	Local LLM inference		llama-cpp	repo	Arch only; Debian: build from source
+ai	ollama	Ollama	Local model server and runner		ollama	repo	Arch only; Debian: use the official installer
+cli	btop	btop	Resource monitor	btop	btop	repo	
+cli	fastfetch	Fastfetch	System information	fastfetch	fastfetch	repo	
+cli	dust	Dust	Disk usage viewer	du-dust	dust	repo	
+cli	lazygit	Lazygit	Terminal Git UI	lazygit	lazygit	repo	
+cli	tmux	tmux	Terminal multiplexer	tmux	tmux	repo	
+cli	ncdu	ncdu	Disk usage TUI	ncdu	ncdu	repo	
+cli	duf	duf	Disk usage and free-space utility	duf	duf	repo	
+cli	hyperfine	Hyperfine	Command-line benchmarking	hyperfine	hyperfine	repo	
+cli	tealdeer	tealdeer	Fast tldr client	tealdeer	tealdeer	repo	
+cli	zellij	Zellij	Terminal workspace and multiplexer		zellij	repo	Arch only; Debian: install from upstream
+services	syncthing	Syncthing	File synchronization service	syncthing	syncthing	repo	
+development	cmake	CMake	Build system	cmake	cmake	repo	
+development	clang	Clang	C/C++ compiler	clang	clang	repo	
+development	gdb	GDB	Debugger	gdb	gdb	repo	
+development	go	Go	Go toolchain	golang-go	go	repo	
+development	rust	Rust	Rust toolchain	rustc,cargo	rustup	repo	
+development	git-lfs	Git LFS	Large-file Git extension	git-lfs	git-lfs	repo	
+development	shellcheck	ShellCheck	Shell script linter	shellcheck	shellcheck	repo	
+development	shfmt	shfmt	Shell formatter	shfmt	shfmt	repo	
+editor	neovim	Neovim	Terminal editor	neovim	neovim	repo	
+editor	helix	Helix	Modal editor with built-in LSP		helix	repo	Arch only; Debian: use the upstream binary
+editor	micro	Micro	Simple terminal editor	micro	micro	repo	
+editor	vscode	VS Code	Microsoft arm64 editor			external	The full profile installs it; or https://code.visualstudio.com/download
+browser	chromium	Chromium	Lean mainstream Chromium	chromium	chromium	repo	
+browser	firefox	Firefox	Firefox ESR on Debian	firefox-esr	firefox	repo	
+browser	epiphany	GNOME Web	WebKitGTK, light and touch-friendly	epiphany-browser	epiphany	repo	
+browser	falkon	Falkon	QtWebEngine browser	falkon	falkon	repo	
+browser	helium	Helium	Privacy Chromium with uBlock; beta			external	Debian: helium-bin repo; Arch: AUR helium-browser-bin
+file-manager	thunar	Thunar	GTK file manager with plugins	thunar	thunar	repo	
+file-manager	nautilus	Files	GNOME Nautilus, touch-friendly	nautilus	nautilus	repo	
+file-manager	nemo	Nemo	Cinnamon file manager	nemo	nemo	repo	
+file-manager	dolphin	Dolphin	KDE file manager	dolphin	dolphin	repo	
+file-manager	yazi	Yazi	Terminal file manager		yazi	repo	Arch only; Debian: build from source
+file-manager	flea	Flea	Omarchy-first GPU file manager			external	Source build; X11 touch support is unproven
+file-manager	strata	Strata	Keyboard-first GTK4 file manager			external	AUR strata-files; previews need bwrap
+terminal	alacritty	Alacritty	GPU terminal, minimal, no tabs	alacritty	alacritty	repo	
+terminal	wezterm	WezTerm	GPU terminal with multiplexer		wezterm	repo	Arch only; Debian: use the AppImage
+terminal	ghostty	Ghostty	GTK4 GPU terminal		ghostty	repo	Arch only; Debian: build from source
+media	celluloid	Celluloid	Simple GTK/libmpv player	celluloid	celluloid	repo	
+media	haruna	Haruna	KDE/Qt libmpv player	haruna	haruna	repo	
+media	mpv	mpv	Lean player; pair with uosc	mpv	mpv	repo	
+media	vlc	VLC	Broad-format fallback player	vlc	vlc	repo	
+documents	papers	Papers	GNOME document viewer	papers	papers	repo	
+documents	zathura	Zathura	Lean keyboard PDF viewer	zathura,zathura-pdf-poppler	zathura,zathura-pdf-poppler	repo	
+documents	okular	Okular	KDE PDF and annotation viewer	okular	okular	repo	
+documents	qpdfview	qpdfview	Qt tabbed PDF viewer	qpdfview		repo	Debian only; Arch: AUR
+documents	pdfcraft	PdfCraft	Rust PDF workbench; early alpha			external	AUR pdfcraft; early alpha
+images	loupe	Loupe	GNOME image viewer with touch gestures	loupe	loupe	repo	
+images	qimgv	qimgv	Fast Qt image viewer	qimgv		repo	Debian only; Arch: AUR qimgv
+images	gthumb	gThumb	Image browser and light editor	gthumb	gthumb	repo	
+images	imv	imv	Keyboard-first lean viewer	imv	imv	repo	
+images	ristretto	Ristretto	Xfce image viewer	ristretto	ristretto	repo	
+audio	pavucontrol-qt	PulseAudio Qt	Qt mixer for PulseAudio	pavucontrol-qt	pavucontrol-qt	repo	
+audio	pulsemixer	PulseMixer	Terminal PulseAudio mixer	pulsemixer	pulsemixer	repo	

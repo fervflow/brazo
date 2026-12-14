@@ -25,9 +25,9 @@ pacman -S --needed --noconfirm \
   awesome picom rofi feh lxappearance pcmanfm pavucontrol libpulse \
   adwaita-icon-theme gnome-themes-extra \
   fontconfig noto-fonts noto-fonts-emoji ttf-liberation ttf-dejavu \
-  kitty alacritty xfce4-terminal \
-  zsh fzf ripgrep fd bat eza zoxide neovim python-pygments pkgfile expac \
-  jq htop procps-ng psmisc less file tree rsync openssh
+  kitty xfce4-terminal \
+  zsh fzf ripgrep fd bat eza zoxide pkgfile expac \
+  jq htop procps-ng psmisc less file tree rsync openssh python
 
 # Optional: Arch Linux ARM may lag or omit these.
 pacman -S --needed --noconfirm vulkan-freedreno 2>/dev/null || true
@@ -44,7 +44,7 @@ if [[ $SLATE_PROFILE == full ]]; then
   done
 fi
 
-if [[ $SLATE_PROFILE != lean && ${SLATE_WITH_DEV:-1} != 0 ]]; then
+if [[ $SLATE_PROFILE == full && ${SLATE_WITH_DEV:-1} != 0 ]]; then
   echo "slate: installing VS Code (arm64 tarball)"
   mkdir -p /opt
   if curl -fL "https://code.visualstudio.com/sha/download?build=stable&os=linux-arm64" \

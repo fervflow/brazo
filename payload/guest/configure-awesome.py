@@ -20,10 +20,17 @@ KEY_BLOCK = """-- >>> slate keybindings >>>
 globalkeys = gears.table.join(globalkeys,
     awful.key({ modkey }, "d", function() awful.spawn("rofi -show drun -show-icons") end,
               { description = "app launcher (rofi)", group = "launcher" }),
-    awful.key({ modkey }, "e", function() awful.spawn("code") end,
-              { description = "VS Code", group = "launcher" })
+    awful.key({ modkey }, "e", function() awful.spawn("pcmanfm") end,
+              { description = "file manager", group = "launcher" }),
+    awful.key({ modkey, "Shift" }, "s", function() awful.spawn("kitty -e slate-settings") end,
+              { description = "slate settings", group = "slate" })
 )
 -- <<< slate keybindings <<<"""
+
+KEY_BLOCK_RE = re.compile(
+    r"-- >>> slate keybindings >>>.*?-- <<< slate keybindings <<<",
+    re.S,
+)
 
 AUTOSTART_BLOCK = """-- >>> slate autostart >>>
 awful.spawn.with_shell("~/.config/awesome/autostart.sh")
@@ -80,11 +87,12 @@ def main(argv: list[str]) -> int:
         "awful.titlebar(c, { size = dpi(36) }) :",
     )
 
-    if "-- >>> slate keybindings >>>" not in text:
-        if "root.keys(globalkeys)" in text:
-            text = text.replace("root.keys(globalkeys)", KEY_BLOCK + "\n\nroot.keys(globalkeys)", 1)
-        else:
-            text = text.rstrip() + "\n\n" + KEY_BLOCK + "\n"
+    if KEY_BLOCK_RE.search(text):
+        text = KEY_BLOCK_RE.sub(KEY_BLOCK, text, count=1)
+    elif "root.keys(globalkeys)" in text:
+        text = text.replace("root.keys(globalkeys)", KEY_BLOCK + "\n\nroot.keys(globalkeys)", 1)
+    else:
+        text = text.rstrip() + "\n\n" + KEY_BLOCK + "\n"
 
     if "-- >>> slate autostart >>>" not in text:
         text = text.rstrip() + "\n\n" + AUTOSTART_BLOCK + "\n"

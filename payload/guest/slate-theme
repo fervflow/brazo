@@ -4,7 +4,7 @@ set -Eeuo pipefail
 
 USER_THEMES="${XDG_CONFIG_HOME:-$HOME/.config}/slate/themes"
 SYSTEM_THEMES="${SLATE_THEME_ROOT:-/usr/local/share/slate/themes}"
-GENERATOR="${HOME}/.local/lib/slate/theme-to-awesome.py"
+GENERATOR="${SLATE_THEME_GENERATOR:-${HOME}/.local/lib/slate/theme-to-awesome.py}"
 [[ -r $GENERATOR ]] || GENERATOR=/usr/local/lib/slate/theme-to-awesome.py
 
 usage() {
@@ -64,21 +64,35 @@ if [[ ! -f $root/$name/colors.toml ]]; then
   exit 1
 fi
 
+pinned_wallpaper=""
+if [[ -e ${XDG_CONFIG_HOME:-$HOME/.config}/slate/wallpaper-pin ]]; then
+  pinned_wallpaper=$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/slate/wallpaper" 2>/dev/null || true)
+fi
+
 python3 "$GENERATOR" --theme-dir "$root" --name "$name" --home "$HOME"
 
-if [[ -n ${DISPLAY:-} ]] && command -v xrdb >/dev/null 2>&1; then
+# A wallpaper explicitly chosen in slate-settings survives theme changes.
+if [[ -n $pinned_wallpaper ]]; then
+  if [[ -r $pinned_wallpaper ]]; then
+    printf '%s\n' "$pinned_wallpaper" > "${XDG_CONFIG_HOME:-$HOME/.config}/slate/wallpaper"
+  else
+    echo "slate-theme: pinned wallpaper is missing: $pinned_wallpaper" >&2
+  fi
+fi
+
+if [[ ${SLATE_THEME_NO_RELOAD:-0} != 1 && -n ${DISPLAY:-} ]] && command -v xrdb >/dev/null 2>&1; then
   xrdb -merge "$HOME/.config/slate/Xresources" 2>/dev/null || true
 fi
 
-if [[ -n ${DISPLAY:-} ]] && command -v feh >/dev/null 2>&1 && [[ -r $HOME/.config/slate/wallpaper ]]; then
+if [[ ${SLATE_THEME_NO_RELOAD:-0} != 1 && -n ${DISPLAY:-} ]] && command -v feh >/dev/null 2>&1 && [[ -r $HOME/.config/slate/wallpaper ]]; then
   feh --bg-fill "$(cat "$HOME/.config/slate/wallpaper")" 2>/dev/null || true
 fi
 
-if command -v awesome-client >/dev/null 2>&1 && [[ -n ${DISPLAY:-} ]]; then
+if [[ ${SLATE_THEME_NO_RELOAD:-0} != 1 ]] && command -v awesome-client >/dev/null 2>&1 && [[ -n ${DISPLAY:-} ]]; then
   awesome-client 'awesome.restart()' >/dev/null 2>&1 || true
 fi
 
-if command -v kitty >/dev/null 2>&1; then
+if [[ ${SLATE_THEME_NO_RELOAD:-0} != 1 && -n ${DISPLAY:-} ]] && command -v kitty >/dev/null 2>&1; then
   # Running kitty instances reload their config when they receive SIGUSR1;
   # the file is also read on the next start.
   pkill -USR1 -x kitty 2>/dev/null || true

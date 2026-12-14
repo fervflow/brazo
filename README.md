@@ -45,6 +45,7 @@ After it finishes:
 2. Tap **Slate**.
 3. Use **Slate-SAFE** if KGSL is unstable.
 4. Tap **Slate-Stop** to stop the session.
+5. Tap **Slate-Packages** or **Slate-Settings** for the optional app and theme menus.
 
 The installer is safe to re-run. It reuses an existing container unless you pass
 `--recreate`, backs up replaced files, and writes a state directory at
@@ -59,22 +60,30 @@ The installer is safe to re-run. It reuses an existing container unless you pass
 | Termux packages | `x11-repo`, `termux-x11-nightly`, `proot-distro`, `pulseaudio`, git/curl tools |
 | Android | phantom-process global setting and `WRITE_SECURE_SETTINGS` via adb (when available) |
 | Guest | Debian 13 `debian:trixie`, or Arch Linux ARM from the official tarball |
-| User | `dev`, passwordless sudo for guest admin |
-| X11 | AwesomeWM, picom, rofi, Kitty, fonts, Nerd Font |
+| User | chosen with `--user`; sudoers entry for guest admin, root login for package work |
+| X11 | AwesomeWM, picom, rofi, Kitty, xfce4-terminal, fonts, Nerd Font |
 | GPU | `auto` → KGSL if a preflight passes, else llvmpipe; one retry in software |
 | Shell | Your `fervflow/dotfiles` layered installer, with mise for Node/Python/pnpm |
-| Dev | VS Code, Playwright Chromium, opencode (profile `dev`/`full`) |
-| Theme | Catppuccin by default; switch with `slate-theme` |
-| Launcher | Termux:Widget scripts `Slate`, `Slate-SAFE`, `Slate-Stop` |
+| Dev | mise, Playwright Chromium, opencode (profile `dev`/`full`); VS Code only in `full` |
+| Theme | Catppuccin by default; switch with `slate-theme` or `slate-settings` |
+| Launcher | Termux:Widget scripts `Slate`, `Slate-SAFE`, `Slate-Stop`, `Slate-Packages`, `Slate-Settings` |
 
 Profiles:
 
-- `lean` — X11 + Awesome + terminal + shell + git. No VS Code/toolchains.
-  Base desktop apps (PCManFM, pavucontrol, rofi, picom, Kitty, Alacritty,
-  xfce4-terminal) are included.
-- `dev` — lean + VS Code + mise + Playwright Chromium + opencode.
-- `full` — dev + Firefox (Debian `firefox-esr`), mpv, zathura + zathura-pdf-poppler and imv
-  (images). The base desktop apps are already in `lean`/`dev`.
+- `lean` — X11 + Awesome + terminal + shell + git. Base desktop apps
+  (PCManFM, pavucontrol, rofi, picom, Kitty and xfce4-terminal) are included.
+  No editor, browser, media player or document/image viewer.
+- `dev` — lean + mise + Playwright Chromium + opencode. No VS Code, browser,
+  media player or document/image viewer.
+- `full` — dev + VS Code, Firefox (Debian `firefox-esr`), mpv, zathura +
+  zathura-pdf-poppler and imv. A documented desktop bundle in one command; use
+  `dev` if you want to choose these from the package menu later. Alacritty is not part of
+  `full`; the base terminals are Kitty and Xfce4-terminal.
+
+Editor, browser, media, document and image apps are deliberately not in
+`lean`/`dev`. Use `slate-packages` after the first boot. `full` is the opt-in
+bundle for a one-command install, and its extras remain removable from the same
+menu. See [docs/apps.md](docs/apps.md) for the comparison and recommendations.
 
 ---
 
@@ -124,8 +133,8 @@ install.sh
   lib/detect.sh      Termux/Android/arch/page size/KGSL/proot-distro/dotfiles
   lib/phases.sh      preflight -> Termux -> adb -> distro -> guest
                      -> dev -> dotfiles -> launcher -> verify
-  payload/termux/    Slate, Slate-SAFE, Slate-Stop
-  payload/guest/     setup, start-awesome, slate-theme, doctor, dev
+  payload/termux/    Slate, Slate-SAFE, Slate-Stop, Slate-Packages, Slate-Settings
+  payload/guest/     setup, start-awesome, slate-theme, settings, packages, doctor, dev
   payload/themes/    Catppuccin, Latte, Everforest, Tokyo Night, Daybreak, Nightfall
 ```
 
@@ -157,6 +166,47 @@ If your Adreno 810 is clean for a day, set `SLATE_GPU_MODE=kgsl` in
 pass `GPU_MODE`; the Termux launcher always passes it.
 
 ---
+
+## Optional apps and settings
+
+After the base install, the package menu runs as root. Use the Termux:Widget
+**Slate-Packages** shortcut, or a root guest login:
+
+```bash
+slate-packages          # install optional apps
+slate-packages --remove # uninstall from the same catalog
+slate-packages --list   # inspect the catalog and package names
+slate-settings          # theme and wallpaper picker (also Mod+Shift+s)
+```
+
+The Termux:Widget **Slate-Settings** shortcut and Awesome’s `Mod+Shift+s` run the
+theme/wallpaper menu as the desktop user. Package installs are deliberately not
+bound to an Awesome key because `sudo` is unreliable in a proot user session;
+the Termux wrapper uses `proot-distro login --user root` instead.
+
+It is an fzf category picker, similar in spirit to Omarchy’s Install menu. The
+categories are: system, AI, CLI, services, development, editor, browser, file
+manager, terminal, media, documents, images and audio. Base packages installed
+by `lean` are not in the catalog, so they cannot be removed by accident. Most
+extras installed by `full` are in the catalog and can be removed; VS Code is
+external and needs its own package manager.
+
+The catalog is `payload/guest/packages.tsv`. Every repo entry carries a Debian
+and an Arch package name; an entry that is unavailable on the current distro is
+hidden instead of failing. A few entries are marked `[external]` (VS Code,
+Helium, Flea, Strata, PdfCraft, opencode). They need a vendor repository, an AUR
+helper or a manual build; the menu prints the hint and leaves the install to you.
+This is deliberate: do not pretend an untested AUR/vendor package is a one-click
+install. See [docs/apps.md](docs/apps.md).
+
+`slate-settings` switches the palette and wallpaper. The wallpaper picker shows
+the bundled theme backgrounds, `~/Pictures/Wallpapers` and `~/Pictures`.
+Choosing a custom wallpaper pins it across theme changes; “Use the current theme
+wallpaper” removes the pin. `slate-settings --theme NAME` and
+`slate-settings --wallpaper FILE` are available for scripts.
+
+The Termux:Widget shortcuts `Slate-Packages` and `Slate-Settings` run the same
+menus without starting the graphical session.
 
 ## Themes
 
@@ -198,7 +248,7 @@ The base packages are installed first, so the dotfiles installer should not need
 proot/Android.
 
 The default remote is `https://github.com/fervflow/dotfiles.git` on
-`refactor/layered-installer`. If that branch is not pushed yet, push it or pass
+`master`. If that branch is not pushed yet, push it or pass
 `--dotfiles /path/to/dotfiles` (the installer copies a local checkout into the
 guest). If you change the dotfiles repo, re-run:
 
@@ -226,7 +276,9 @@ The tests cover:
 - argument parsing and help/version;
 - Python theme generation for standard Omarchy themes and the named-ANSI
   Daybreak/Nightfall palettes;
-- Awesome rc.lua patching idempotence;
+- theme switching and pinned wallpapers through `slate-theme`;
+- optional catalog shape, category coverage and `slate-packages --list`;
+- Awesome rc.lua patching idempotence and old-block migration;
 - shell syntax (`bash -n`);
 - Python syntax (`py_compile`);
 - a dry-run plan on a non-Termux host (`SLATE_TEST_MODE=1`).

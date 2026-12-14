@@ -13,7 +13,7 @@ GPU_MODE=${GPU_MODE:-auto}
 RESOLUTION=${RESOLUTION:-1920x1200}
 DPI=${DPI:-120}
 DOTFILES_SOURCE=${DOTFILES_SOURCE:-auto}
-DOTFILES_BRANCH=${DOTFILES_BRANCH:-refactor/layered-installer}
+DOTFILES_BRANCH=${DOTFILES_BRANCH:-master}
 WITH_DOTFILES=${WITH_DOTFILES:-1}
 WITH_DEV=${WITH_DEV:-1}
 SKIP_STORAGE=${SKIP_STORAGE:-0}
@@ -36,7 +36,7 @@ Options:
   --dotfiles PATH|URL|auto  Dotfiles source (default: auto; local path, else GitHub)
   --dotfiles-branch NAME    Branch for a remote dotfiles clone
   --no-dotfiles             Do not install dotfiles
-  --no-dev                  Skip VS Code, mise toolchains, Playwright, opencode
+  --no-dev                  Skip mise toolchains, Playwright and opencode
   --skip-storage            Do not run termux-setup-storage
   --skip-termux             Assume Termux packages are already installed
   --skip-android            Do not try adb-based Android settings
@@ -52,8 +52,11 @@ Options:
 
 Profiles:
   lean  X11 + Awesome + terminal + shell + git. No editor/toolchains.
-  dev   lean + VS Code + mise (Node/Python/pnpm) + Playwright Chromium + opencode.
-  full  dev + Firefox, mpv (video), zathura + zathura-pdf-poppler (PDF) and imv (images).
+  dev   lean + mise (Node/Python/pnpm) + Playwright Chromium + opencode.
+  full  dev + VS Code, Firefox, mpv, zathura + PDF backend and imv.
+
+After the first boot, slate-packages installs or removes optional apps and
+slate-settings switches the theme and wallpaper.
 
 Examples:
   ./install.sh --dry-run --profile dev --user yourname

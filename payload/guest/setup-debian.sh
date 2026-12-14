@@ -24,9 +24,9 @@ apt-get install -y --no-install-recommends \
   awesome picom rofi feh lxappearance pcmanfm pavucontrol pulseaudio-utils \
   adwaita-icon-theme gnome-themes-extra \
   fontconfig fonts-noto-core fonts-noto-color-emoji fonts-liberation fonts-dejavu \
-  kitty alacritty xfce4-terminal \
-  zsh fzf ripgrep fd-find bat eza zoxide neovim python3-pygments command-not-found \
-  jq htop procps psmisc less file tree rsync openssh-client
+  kitty xfce4-terminal \
+  zsh fzf ripgrep fd-find bat eza zoxide command-not-found \
+  jq htop procps psmisc less file tree rsync openssh-client python3
 
 # Optional package: not present in every point release.
 apt-get install -y --no-install-recommends glmark2-es2-x11 2>/dev/null || true
@@ -49,7 +49,7 @@ if [[ $SLATE_PROFILE == full ]]; then
   done
 fi
 
-if [[ $SLATE_PROFILE != lean && ${SLATE_WITH_DEV:-1} != 0 ]]; then
+if [[ $SLATE_PROFILE == full && ${SLATE_WITH_DEV:-1} != 0 ]]; then
   echo "slate: installing VS Code (arm64)"
   if curl -fL "https://code.visualstudio.com/sha/download?build=stable&os=linux-deb-arm64" \
       -o /tmp/code_arm64.deb; then

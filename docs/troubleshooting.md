@@ -9,8 +9,21 @@ laptop, use:
 
 ```bash
 SLATE_TEST_MODE=1 ./install.sh --dry-run --profile lean --user dev --distro debian --name debian \
-  --profile lean --skip-termux --skip-android --no-dotfiles --no-dev
+  --skip-termux --skip-android --no-dotfiles --no-dev
 ```
+
+### `slate-packages` says an entry is external
+
+The catalog entry needs a vendor repository, an AUR helper or a manual build.
+The menu prints the hint from `payload/guest/packages.tsv`. VS Code is installed
+by `full`; Helium, Flea, Strata, PdfCraft and opencode are manual or upstream
+installers. Do not expect the package list to build an untested AUR package.
+
+### `sudo` fails in the guest
+
+`sudo` is not reliable in a proot user session. Package installs and removals go
+through the Termux `Slate-Packages` shortcut, which uses
+`proot-distro login --user root`. Theme and wallpaper changes do not need root.
 
 ### `Termux:X11 is not installed`
 

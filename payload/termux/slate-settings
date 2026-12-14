@@ -1,0 +1,11 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Theme/wallpaper picker inside the guest, as the desktop user.
+set -Eeuo pipefail
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/slate/config"
+if [[ -r $CONFIG ]]; then . "$CONFIG"; fi
+SLATE_DISTRO="${SLATE_DISTRO:-}"
+[[ -n $SLATE_DISTRO ]] || { echo "slate: run install.sh first (no container configured)" >&2; exit 1; }
+SLATE_USER="${SLATE_USER:-}"
+[[ -n $SLATE_USER ]] || { echo "slate: run install.sh first (no guest user configured)" >&2; exit 1; }
+exec proot-distro login "$SLATE_DISTRO" --user "$SLATE_USER" --shared-tmp -- \
+  /usr/local/bin/slate-settings "$@"

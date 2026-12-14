@@ -12,6 +12,10 @@ Termux (Android)
   ~/.shortcuts/Slate*            Termux:Widget launchers
   proot-distro container         Debian or Arch Linux ARM
     /tmp/slate-payload/          copied installer payload
+    /usr/local/bin/
+      slate-theme                palette switcher
+      slate-settings             theme/wallpaper picker
+      slate-packages             optional package installer/remover
     /home/<user>/.local/bin/
       start-awesome              GPU policy + session
       slate-theme                palette switcher
@@ -23,7 +27,9 @@ Termux (Android)
       rofi/                      slate.rasi
       picom/                     pretty + lean profiles
       slate/                     theme, wallpaper, Xresources, session.env
-    /usr/local/share/slate/themes/
+    /usr/local/share/slate/
+      themes/                    Omarchy palette set
+      packages.tsv               optional app catalog
 ```
 
 ## Phases
@@ -41,8 +47,9 @@ Termux (Android)
    Chromium, opencode.
 7. **dotfiles** — copy/clone `fervflow/dotfiles` and run the layered installer
    with `DOTFILES_SKIP_DEPS=1 DOTFILES_NO_SUDO=1`.
-8. **launcher** — write Termux config, shortcuts, and Termux:X11 preferences.
-9. **verify** — check commands, Awesome syntax and `slate-theme`.
+8. **launcher** — write Termux config, shortcuts (session, package menu, settings)
+   and Termux:X11 preferences.
+9. **verify** — check commands, Awesome syntax, `slate-theme` and the menus.
 
 ## Idempotency
 

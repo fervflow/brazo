@@ -24,13 +24,17 @@ install -d -o "$SLATE_USER" -g "$SLATE_USER" \
   "$SLATE_BIN" "$SLATE_LIB" \
   "$SLATE_CONFIG/awesome" "$SLATE_CONFIG/kitty" "$SLATE_CONFIG/picom" \
   "$SLATE_CONFIG/rofi" "$SLATE_CONFIG/slate" \
-  "$SLATE_HOME/Pictures"
+  "$SLATE_HOME/Pictures/Wallpapers"
 
-install -d "$SLATE_THEME_ROOT"
+install -d "$SLATE_THEME_ROOT" /usr/local/share/slate /usr/local/bin
 cp -a "$SLATE_PAYLOAD/themes/." "$SLATE_THEME_ROOT/"
+install -m 0644 "$SLATE_PAYLOAD/guest/packages.tsv" /usr/local/share/slate/packages.tsv
 
 install -m 0755 "$SLATE_PAYLOAD/guest/start-awesome" "$SLATE_BIN/start-awesome"
 install -m 0755 "$SLATE_PAYLOAD/guest/slate-theme" "$SLATE_BIN/slate-theme"
+install -m 0755 "$SLATE_PAYLOAD/guest/slate-theme" /usr/local/bin/slate-theme
+install -m 0755 "$SLATE_PAYLOAD/guest/slate-settings" /usr/local/bin/slate-settings
+install -m 0755 "$SLATE_PAYLOAD/guest/slate-packages" /usr/local/bin/slate-packages
 install -m 0755 "$SLATE_PAYLOAD/guest/slate-doctor" "$SLATE_BIN/slate-doctor"
 install -m 0755 "$SLATE_PAYLOAD/guest/theme-to-awesome.py" "$SLATE_LIB/theme-to-awesome.py"
 install -m 0755 "$SLATE_PAYLOAD/guest/configure-awesome.py" "$SLATE_LIB/configure-awesome.py"

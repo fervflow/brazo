@@ -326,6 +326,11 @@ EOF
   run install -m 0755 "$ROOT_DIR/payload/termux/slate" "$HOME/.shortcuts/Slate"
   run install -m 0755 "$ROOT_DIR/payload/termux/slate-safe" "$HOME/.shortcuts/Slate-SAFE"
   run install -m 0755 "$ROOT_DIR/payload/termux/slate-stop" "$HOME/.shortcuts/Slate-Stop"
+  run install -m 0755 "$ROOT_DIR/payload/termux/slate-packages" "$HOME/.shortcuts/Slate-Packages"
+  run install -m 0755 "$ROOT_DIR/payload/termux/slate-settings" "$HOME/.shortcuts/Slate-Settings"
+  run mkdir -p "$HOME/.local/bin"
+  run install -m 0755 "$ROOT_DIR/payload/termux/slate-packages" "$HOME/.local/bin/slate-packages"
+  run install -m 0755 "$ROOT_DIR/payload/termux/slate-settings" "$HOME/.local/bin/slate-settings"
 
   if have termux-x11-preference; then
     local prefs=(
@@ -387,6 +392,13 @@ phase_verify() {
     ok "slate-theme is available"
   else
     warn "slate-theme is missing"
+    failures=$((failures + 1))
+  fi
+
+  if run_guest_shell "$USER_NAME" 'test -x /usr/local/bin/slate-packages && test -x /usr/local/bin/slate-settings'; then
+    ok "optional app and settings menus are available"
+  else
+    warn "slate-packages or slate-settings is missing"
     failures=$((failures + 1))
   fi
 
