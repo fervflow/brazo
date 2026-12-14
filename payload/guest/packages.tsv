@@ -9,6 +9,8 @@ system	papirus	Papirus Icons	Popular icon theme	papirus-icon-theme	papirus-icon-
 ai	opencode	OpenCode	Coding agent TUI; the dev profile installs it			external	Run the dev profile, or: curl -fsSL https://opencode.ai/v2/install | bash
 ai	llama-cpp	llama.cpp	Local LLM inference		llama-cpp	repo	Arch only; Debian: build from source
 ai	ollama	Ollama	Local model server and runner		ollama	repo	Arch only; Debian: use the official installer
+ai	llm	LLM	CLI for prompts and models	llm		repo	Debian only; Arch: AUR llm
+ai	aichat	AIChat	All-in-one LLM CLI		aichat	repo	Arch only; Debian: install from upstream
 cli	btop	btop	Resource monitor	btop	btop	repo	
 cli	fastfetch	Fastfetch	System information	fastfetch	fastfetch	repo	
 cli	dust	Dust	Disk usage viewer	du-dust	dust	repo	

@@ -178,8 +178,9 @@ opencode upgrade
 if `mise` is stale. The standalone binary lands in `~/.opencode/bin`; `dev.sh`
 links it into `~/.local/bin`.
 
-`llama.cpp` and `ollama` are Arch-only in the catalog. On Debian, use their
-official installers or build from source; they are not in trixie.
+`llama.cpp`, `ollama` and `aichat` are Arch-only in the catalog. On Debian, use
+their official installers or build from source; they are not in trixie. Debian
+trixie does have the `llm` CLI, which is a small prompt/model client.
 
 ## Adding an entry
 
