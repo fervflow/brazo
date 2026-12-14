@@ -44,13 +44,14 @@ file-manager	nautilus	Files	GNOME Nautilus, touch-friendly	nautilus	nautilus	rep
 file-manager	nemo	Nemo	Cinnamon file manager	nemo	nemo	repo	
 file-manager	dolphin	Dolphin	KDE file manager	dolphin	dolphin	repo	
 file-manager	yazi	Yazi	Terminal file manager		yazi	repo	Arch only; Debian: build from source
-file-manager	flea	Flea	Omarchy-first GPU file manager			external	Source build; X11 touch support is unproven
-file-manager	strata	Strata	Keyboard-first GTK4 file manager			external	AUR strata-files; previews need bwrap
+file-manager	flea	Flea	Fast GPUI/Rust file manager; Omarchy-first			external	Active; X11 touch is unproven; source build
+file-manager	strata	Strata	Keyboard-first Rune/GTK4 file manager			external	AUR strata-bin; previews need bwrap
 terminal	alacritty	Alacritty	GPU terminal, minimal, no tabs	alacritty	alacritty	repo	
 terminal	wezterm	WezTerm	GPU terminal with multiplexer		wezterm	repo	Arch only; Debian: use the AppImage
 terminal	ghostty	Ghostty	GTK4 GPU terminal		ghostty	repo	Arch only; Debian: build from source
 media	celluloid	Celluloid	Simple GTK/libmpv player	celluloid	celluloid	repo	
 media	haruna	Haruna	KDE/Qt libmpv player	haruna	haruna	repo	
+media	clapper	Clapper	GTK4/GStreamer player with touch gestures	clapper	clapper	repo	
 media	mpv	mpv	Lean player; pair with uosc	mpv	mpv	repo	
 media	vlc	VLC	Broad-format fallback player	vlc	vlc	repo	
 documents	papers	Papers	GNOME document viewer	papers	papers	repo	

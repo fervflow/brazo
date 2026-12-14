@@ -62,12 +62,37 @@ Services are packages only. The guest has no systemd, so start Syncthing manuall
 | Nemo | `nemo` | `nemo` | Feature-rich Cinnamon file manager. |
 | Dolphin | `dolphin` | `dolphin` | KDE, fast for large folders, pulls Qt/KDE libs. |
 | Yazi | — | `yazi` | TUI, keyboard-only; Arch only in the catalog. |
-| Flea | external | external | GPUI/Rust, ~63 MB PSS, ~0.75 s for 100k files; X11 touch unproven. |
-| Strata | external | external | Keyboard-first GTK4; aarch64 build; bwrap previews fail under proot. |
+| Flea | external | external | GPUI/Rust; actively developed; X11 touch still unproven. |
+| Strata | external | external | Keyboard-first Rune/GTK4; aarch64 build; bwrap previews fail under proot. |
 
-Flea and Strata are interesting, but neither is a safe default for a first
-unrooted tablet install. Flea’s official package is Omarchy-specific; Strata’s
-sandboxed previews need Bubblewrap, which is unreliable under proot.
+Flea’s published 0.4.0 benchmark (100,000 files, btrfs, list view) is the most
+useful comparison we have:
+
+| File manager | First window | Settled | PSS | CPU |
+|---|---:|---:|---:|---:|
+| Flea 0.4.0 | 319 ms | 0.75 s | 63.0 MiB | 0.53 s |
+| Strata 1.1.1 | 835 ms | 1.80 s | 159.1 MiB | 1.83 s |
+| Dolphin 26.08.2 | 791 ms | 5.25 s | 235.1 MiB | 8.18 s |
+| PCManFM 1.4.0 | 479 ms | 35.29 s | 124.4 MiB | 24.25 s |
+| Nautilus 51.1.0 | 931 ms | 20.33 s | 337.2 MiB | 21.67 s |
+| Nemo 6.6.4 | 928 ms | 22.61 s | 479.3 MiB | 26.03 s |
+| Thunar 4.20.10 | 601 ms | 19.71 s | 394.9 MiB | 19.82 s |
+
+Those are project-published medians from one machine, not a universal ranking.
+The important result for this tablet is that Flea and Strata are in a different
+class from PCManFM/Thunar/Nautilus on huge folders, while PCManFM is still the
+smallest thing we already ship.
+
+Flea is not abandoned: v0.4.3 shipped on 14 Nov 2026, and the repository had
+merges on 13 Dec 2026. The blocker is X11/touch: the 0.4.3 touch fixes are
+Wayland-specific, and Flea’s official package is Omarchy-specific. Strata hit
+v1.3.0 on 7 Dec 2026 and is on aarch64, but it is keyboard-first and its
+Bubblewrap-preview boundary fails closed under proot.
+
+Recommendation: keep PCManFM as the base, add **Thunar** as the touch-friendly
+optional, and keep **Yazi** for keyboard work. Test Flea and Strata on the tablet
+before making either a default. Nautilus is the modern GTK4 touch option, but it
+is much heavier.
 
 ## Terminals
 
@@ -105,7 +130,7 @@ is a poor fit for proot.
 | Firefox | `firefox-esr` | `firefox` | Compatibility fallback; much higher memory in the 10-tab test. |
 | GNOME Web | `epiphany-browser` | `epiphany` | WebKitGTK, light, touch-friendly; fewer extensions. |
 | Falkon | `falkon` | `falkon` | QtWebEngine; light GUI, smaller ecosystem. |
-| Helium | external | external | Chromium + uBlock, beta; Debian apt repo, Arch AUR. |
+| Helium | external | external | Chromium + uBlock, beta 0.23.x; Debian/Ubuntu arm64 apt repo, Arch AUR. |
 
 10-tab memory benchmark from the research pass: Chromium ~975 MB, Helium
 ~1005 MB, Brave ~1023 MB, Firefox ~2.33 GB. Helium is close to Chromium, not a
@@ -119,20 +144,23 @@ defaults and accept beta status.
 | mpv | `mpv` | `mpv` | Leanest; keyboard-first; add `uosc` for an on-screen UI. |
 | Celluloid | `celluloid` | `celluloid` | GTK/libmpv, simple controls, good touch target. |
 | Haruna | `haruna` | `haruna` | Qt/KDE/libmpv, playlists and more controls. |
+| Clapper | `clapper` | `clapper` | GTK4/GStreamer, modern UI, touch gestures in 0.10. |
 | VLC | `vlc` | `vlc` | Broad format fallback; heavier Qt stack. |
 
-`full` installs mpv. For a touch-first session, add Celluloid; keep mpv for
-quick playback and scripts.
+`full` installs mpv. For a touch-first session, add Celluloid or Clapper; keep
+mpv for quick playback and scripts. Celluloid is the safer libmpv default,
+Clapper is the newer GTK4/GStreamer option, and Haruna is for people who want a
+full KDE-style control surface.
 
 ## Document and PDF viewers
 
 | App | Debian | Arch ARM | Notes |
 |---|---|---|---|
-| Papers | `papers` | `papers` | GNOME viewer, touch-friendly, Omarchy 4.6 default. |
-| Zathura | `zathura` + `zathura-pdf-poppler` | same | Light, fast, keyboard-driven. |
+| Papers | `papers` | `papers` | GNOME viewer, touch-friendly, Omarchy 4.6 default; 51.1. |
+| Zathura | `zathura` + `zathura-pdf-poppler` | same | Light, fast, keyboard-driven; the Poppler backend is packaged, not a source build. |
 | Okular | `okular` | `okular` | KDE, annotations and forms; heavy. |
 | qpdfview | `qpdfview` | — | Qt tabbed viewer; Debian only in the catalog. |
-| PdfCraft | external | external | Rust PDF workbench, ARM64 packages, early alpha. |
+| PdfCraft | external | external | Rust PDF workbench/editor, 0.23.2, ARM64 deb/Arch; about 55% Acrobat readiness and still alpha. |
 
 `full` installs Zathura. For a tablet, Papers is usually the better first pick;
 keep Zathura for keyboard work and large PDFs.
@@ -164,19 +192,19 @@ for this stack unless the audio backend is migrated to PipeWire.
 
 ## AI and opencode
 
-`opencode` is installed by the `dev` profile with the official installer. Other
-options:
+`opencode` is installed by the `dev` profile with the official v2 installer.
 
-```bash
-curl -fsSL https://opencode.ai/v2/install | bash
-npm i -g @opencode/cli
-mise use -g opencode
-opencode upgrade
-```
+| Method | Command | Update path | Trade-off |
+|---|---|---|---|
+| Official script | `curl -fsSL https://opencode.ai/v2/install \| bash` | `opencode upgrade`, or rerun the script | No Node dependency, self-contained; installs to `~/.opencode/bin`. Best default. |
+| npm | `npm i -g @opencode/cli` | `npm i -g @opencode/cli@latest` or `opencode upgrade` | Needs Node/npm; postinstall selects the native binary. Fine if Node is already managed. |
+| mise | `mise use -g opencode` | `mise upgrade opencode` | Needs mise 2026.10.9+ for v2; older mise installs v1. Good if mise is the source of truth. |
+| Arch repo | `pacman -S opencode` | `pacman -Syu` | Arch only; avoids a second updater. |
 
-`mise` older than 2026.10.9 installs opencode v1, so use the official installer
-if `mise` is stale. The standalone binary lands in `~/.opencode/bin`; `dev.sh`
-links it into `~/.local/bin`.
+`opencode upgrade` auto-detects the install method and can be forced with
+`--method`. The standalone binary lands in `~/.opencode/bin`; `dev.sh` links it
+into `~/.local/bin`. Because v1 and v2 share the `opencode` command, do not mix
+install methods on one guest.
 
 `llama.cpp`, `ollama` and `aichat` are Arch-only in the catalog. On Debian, use
 their official installers or build from source; they are not in trixie. Debian
