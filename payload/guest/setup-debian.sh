@@ -48,11 +48,16 @@ locale-gen
 update-locale LANG=en_US.UTF-8
 
 if ! id "$BRAZO_USER" >/dev/null 2>&1; then
-  useradd -m -s /bin/bash -G sudo "$BRAZO_USER"
+  useradd -U -m -s /bin/bash -G sudo "$BRAZO_USER"
 else
   usermod -s /bin/bash "$BRAZO_USER" 2>/dev/null || true
   usermod -aG sudo "$BRAZO_USER" 2>/dev/null || true
 fi
+
+if ! getent group "$BRAZO_USER" >/dev/null 2>&1; then
+  groupadd "$BRAZO_USER"
+fi
+usermod -g "$BRAZO_USER" "$BRAZO_USER" 2>/dev/null || true
 
 printf '%s ALL=(ALL) NOPASSWD:ALL\n' "$BRAZO_USER" > "/etc/sudoers.d/90-$BRAZO_USER"
 chmod 440 "/etc/sudoers.d/90-$BRAZO_USER"

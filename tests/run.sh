@@ -190,6 +190,7 @@ check "safe mode selects Xfce4-terminal" grep -q 'BRAZO_TERMINAL=xfce4-terminal'
 check "rofi has run/window/ssh modes" grep -q 'modi: "drun,run,window,ssh"' "$ROOT/payload/guest/setup-common.sh"
 check "Nerd Font is installed" grep -q 'install_nerd_font' "$ROOT/payload/guest/setup-common.sh"
 check "Arch installs the Nerd Font package" grep -q 'ttf-jetbrains-mono-nerd' "$ROOT/payload/guest/setup-arch.sh"
+check "guest user gets a primary group" grep -q 'groupadd "$BRAZO_USER"' "$ROOT/payload/guest/setup-debian.sh"
 check "proot-distro version comes from help" grep -q 'proot-distro help' "$ROOT/lib/detect.sh"
 check "payload is staged outside shared /tmp" grep -q '/opt/brazo-payload/guest/setup.sh' "$ROOT/lib/phases.sh"
 check_not "payload no longer uses the shared /tmp path" grep -q '/tmp/brazo-payload' "$ROOT/lib/phases.sh"

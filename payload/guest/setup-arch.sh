@@ -43,11 +43,16 @@ locale-gen
 printf 'LANG=en_US.UTF-8\n' > /etc/locale.conf
 
 if ! id "$BRAZO_USER" >/dev/null 2>&1; then
-  useradd -m -G wheel -s /bin/bash "$BRAZO_USER"
+  useradd -U -m -G wheel -s /bin/bash "$BRAZO_USER"
 else
   usermod -s /bin/bash "$BRAZO_USER" 2>/dev/null || true
   usermod -aG wheel "$BRAZO_USER" 2>/dev/null || true
 fi
+
+if ! getent group "$BRAZO_USER" >/dev/null 2>&1; then
+  groupadd "$BRAZO_USER"
+fi
+usermod -g "$BRAZO_USER" "$BRAZO_USER" 2>/dev/null || true
 
 printf '%%wheel ALL=(ALL:ALL) NOPASSWD: ALL\n' > "/etc/sudoers.d/10-$BRAZO_USER"
 chmod 440 "/etc/sudoers.d/10-$BRAZO_USER"
