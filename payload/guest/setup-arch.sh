@@ -23,7 +23,7 @@ pacman -S --needed --noconfirm \
   xdg-utils xdg-user-dirs xclip xsel xdotool \
   mesa mesa-utils vulkan-tools \
   awesome picom rofi feh lxappearance pcmanfm pavucontrol libpulse \
-  adwaita-icon-theme gnome-themes-extra \
+  adwaita-icon-theme gnome-themes-extra librsvg \
   fontconfig noto-fonts noto-fonts-emoji ttf-liberation ttf-dejavu ttf-jetbrains-mono-nerd \
   kitty xfce4-terminal \
   zsh fzf ripgrep fd bat eza zoxide pkgfile expac \

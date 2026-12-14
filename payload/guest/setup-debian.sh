@@ -22,7 +22,7 @@ apt-get install -y --no-install-recommends \
   libgl1 libegl1 libgbm1 libgl1-mesa-dri mesa-utils mesa-vulkan-drivers \
   vulkan-tools glmark2-x11 \
   awesome picom rofi feh lxappearance pcmanfm pavucontrol pulseaudio-utils \
-  adwaita-icon-theme gnome-themes-extra \
+  adwaita-icon-theme gnome-themes-extra librsvg2-common gdk-pixbuf2.0-bin \
   fontconfig fonts-noto-core fonts-noto-color-emoji fonts-liberation fonts-dejavu fonts-jetbrains-mono \
   kitty xfce4-terminal \
   zsh fzf ripgrep fd-find bat eza zoxide command-not-found \

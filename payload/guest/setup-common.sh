@@ -40,9 +40,13 @@ install -d -o "$BRAZO_USER" -g "$BRAZO_USER" \
   "$BRAZO_BIN" "$BRAZO_LIB" \
   "$BRAZO_CONFIG/awesome" "$BRAZO_CONFIG/kitty" "$BRAZO_CONFIG/picom" \
   "$BRAZO_CONFIG/rofi" "$BRAZO_CONFIG/brazo" \
-  "$BRAZO_HOME/Pictures/Wallpapers"
+  "$BRAZO_HOME/Pictures/Wallpapers" "$BRAZO_HOME/Templates"
 
 install_nerd_font
+
+if command -v gdk-pixbuf-query-loaders >/dev/null 2>&1; then
+  gdk-pixbuf-query-loaders --update-cache >/dev/null 2>&1 || true
+fi
 
 install -d "$BRAZO_THEME_ROOT" /usr/local/share/brazo /usr/local/bin
 cp -a "$BRAZO_PAYLOAD/themes/." "$BRAZO_THEME_ROOT/"
