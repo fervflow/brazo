@@ -5,6 +5,7 @@ set -Eeuo pipefail
 
 CATALOG="${SLATE_CATALOG:-/usr/local/share/slate/packages.tsv}"
 MODE=install
+DUMP_CATEGORY=""
 
 usage() {
   cat <<'EOF'
@@ -14,6 +15,7 @@ Interactive categories (fzf, multi-select):
   install optional packages from the slate catalog
   --remove  uninstall packages from the same catalog
   --list    print the catalog and exit
+  --dump C  print the rows for category C on this distro (debug)
 
 The base packages installed by the installer are not in this catalog. Entries
 marked [external] need a vendor repository, an AUR helper or a manual build;
@@ -25,6 +27,7 @@ while (( $# )); do
   case $1 in
     --remove|-r) MODE=remove ;;
     --list|-l) MODE=list ;;
+    --dump) shift; DUMP_CATEGORY=${1:-}; [[ -n $DUMP_CATEGORY ]] || { echo "slate-packages: --dump needs a category" >&2; exit 2; } ;;
     -h|--help) usage; exit 0 ;;
     *) echo "slate-packages: unknown option $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -63,6 +66,7 @@ categories() {
 items_for() {
   local category=$1
   awk -F'\t' -v c="$category" -v col="$PKGCOL" -v mode="$MODE" '
+    BEGIN { OFS = "\t" }
     !/^#/ && NF >= 8 && $1 == c {
       pkg = $col
       if ($7 == "external") {
@@ -85,6 +89,11 @@ installed() {
     arch) pacman -Q "$pkg" >/dev/null 2>&1 ;;
   esac
 }
+
+if [[ -n $DUMP_CATEGORY ]]; then
+  items_for "$DUMP_CATEGORY"
+  exit 0
+fi
 
 if [[ ${EUID:-$(id -u)} -ne 0 ]]; then
   echo "slate-packages: run as root (or use the Termux wrapper)" >&2

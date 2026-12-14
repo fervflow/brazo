@@ -128,6 +128,9 @@ check "package catalog ids and labels are nonempty" bash -c \
 SLATE_CATALOG="$catalog" bash "$ROOT/payload/guest/slate-packages" --list > "$TMP/packages-list"
 check "package list prints system category" grep -q '^system' "$TMP/packages-list"
 check "package list marks external entries" grep -q 'external' "$TMP/packages-list"
+SLATE_CATALOG="$catalog" bash "$ROOT/payload/guest/slate-packages" --dump editor > "$TMP/editor-rows"
+check "package menu rows are tab-separated" bash -c   "awk -F'\t' 'NF != 3 { exit 1 }' '$TMP/editor-rows'"
+check "package menu marks external rows" grep -q 'VS Code \[external\]' "$TMP/editor-rows"
 check "slate-settings has help" bash "$ROOT/payload/guest/slate-settings" --help >/dev/null
 
 settings_home="$TMP/settings-home"
