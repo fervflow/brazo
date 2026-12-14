@@ -11,7 +11,7 @@ Termux (Android)
   ~/.config/brazo/config         host-side session config
   ~/.shortcuts/Brazo*            Termux:Widget launchers
   proot-distro container         Debian or Arch Linux ARM
-    /tmp/brazo-payload/          copied installer payload
+    /opt/brazo-payload/          copied installer payload (survives --shared-tmp)
     /usr/local/bin/
       brazo-theme                palette switcher
       brazo-settings             theme/wallpaper picker
