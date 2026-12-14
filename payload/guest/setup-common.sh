@@ -35,6 +35,8 @@ backup_if_exists "$BRAZO_CONFIG/awesome/autostart.sh"
 backup_if_exists "$BRAZO_CONFIG/picom/picom.conf"
 backup_if_exists "$BRAZO_CONFIG/picom/picom-lean.conf"
 backup_if_exists "$BRAZO_HOME/.bashrc"
+backup_if_exists "$BRAZO_BIN/kitty"
+backup_if_exists /usr/local/bin/kitty
 
 install -d -o "$BRAZO_USER" -g "$BRAZO_USER" \
   "$BRAZO_BIN" "$BRAZO_LIB" \
@@ -53,6 +55,8 @@ cp -a "$BRAZO_PAYLOAD/themes/." "$BRAZO_THEME_ROOT/"
 install -m 0644 "$BRAZO_PAYLOAD/guest/packages.tsv" /usr/local/share/brazo/packages.tsv
 install -m 0644 "$BRAZO_PAYLOAD/guest/code-wrapper" /usr/local/share/brazo/code-wrapper
 
+install -m 0755 "$BRAZO_PAYLOAD/guest/kitty-wrapper" "$BRAZO_BIN/kitty"
+install -m 0755 "$BRAZO_PAYLOAD/guest/kitty-wrapper" /usr/local/bin/kitty
 install -m 0755 "$BRAZO_PAYLOAD/guest/start-awesome" "$BRAZO_BIN/start-awesome"
 install -m 0755 "$BRAZO_PAYLOAD/guest/brazo-theme" "$BRAZO_BIN/brazo-theme"
 install -m 0755 "$BRAZO_PAYLOAD/guest/brazo-theme" /usr/local/bin/brazo-theme
@@ -61,6 +65,20 @@ install -m 0755 "$BRAZO_PAYLOAD/guest/brazo-packages" /usr/local/bin/brazo-packa
 install -m 0755 "$BRAZO_PAYLOAD/guest/brazo-doctor" "$BRAZO_BIN/brazo-doctor"
 install -m 0755 "$BRAZO_PAYLOAD/guest/theme-to-awesome.py" "$BRAZO_LIB/theme-to-awesome.py"
 install -m 0755 "$BRAZO_PAYLOAD/guest/configure-awesome.py" "$BRAZO_LIB/configure-awesome.py"
+install -d -o "$BRAZO_USER" -g "$BRAZO_USER" "$BRAZO_HOME/.local/share/applications"
+cat > "$BRAZO_HOME/.local/share/applications/brazo-settings.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Brazo Settings
+Comment=Theme and wallpaper
+Exec=xfce4-terminal -e brazo-settings
+Icon=preferences-desktop-theme
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=theme;wallpaper;brazo;
+StartupNotify=true
+EOF
+chown "$BRAZO_USER:$BRAZO_USER" "$BRAZO_HOME/.local/share/applications/brazo-settings.desktop"
 
 install -m 0644 "$BRAZO_PAYLOAD/guest/awesome/theme.lua" "$BRAZO_CONFIG/awesome/theme.lua"
 install -m 0755 "$BRAZO_PAYLOAD/guest/awesome/autostart.sh" "$BRAZO_CONFIG/awesome/autostart.sh"

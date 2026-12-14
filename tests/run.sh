@@ -44,6 +44,7 @@ done < <(find "$ROOT" -path "$ROOT/.git" -prune -o -type f \
   \( -name '*.sh' -o -name 'brazo' -o -name 'brazo-safe' -o -name 'brazo-stop' \
      -o -name 'start-awesome' -o -name 'brazo-theme' -o -name 'brazo-doctor' \
      -o -name 'brazo-settings' -o -name 'brazo-packages' -o -name 'code-wrapper' \
+     -o -name 'kitty-wrapper' \
      -o -name 'autostart.sh' -o -name 'setup-*' -o -name 'dev.sh' \) -print0)
 
 # --- python syntax ----------------------------------------------------------
@@ -218,6 +219,8 @@ check "launcher stops an old container session" grep -q 'proot-distro kill "$BRA
 check "launcher logs Termux:X11 failures" grep -q 'brazo-x11.log' "$ROOT/payload/termux/brazo"
 check "stop kills Termux:X11 by command line" grep -q 'pkill -f termux-x11' "$ROOT/payload/termux/brazo-stop"
 check "code wrapper template is installed" grep -q 'code-wrapper' "$ROOT/payload/guest/setup-common.sh"
+check "kitty uses the softpipe wrapper" grep -q 'GALLIUM_DRIVER=softpipe' "$ROOT/payload/guest/kitty-wrapper"
+check "Brazo Settings has a desktop entry" grep -q 'Name=Brazo Settings' "$ROOT/payload/guest/setup-common.sh"
 check "Debian base includes python3" grep -q 'openssh-client python3' "$ROOT/payload/guest/setup-debian.sh"
 check "Arch base includes python" grep -q 'openssh python' "$ROOT/payload/guest/setup-arch.sh"
 

@@ -1,0 +1,9 @@
+#!/bin/bash
+# Kitty wrapper for proot.
+# Mesa's llvmpipe JIT makes Kitty die with SIGILL in this guest; softpipe renders
+# correctly, if slower. KGSL keeps the normal GPU path.
+if [[ ${GPU_MODE:-} != kgsl ]]; then
+  export GALLIUM_DRIVER=softpipe
+  export LIBGL_ALWAYS_SOFTWARE=1
+fi
+exec /usr/bin/kitty "$@"
