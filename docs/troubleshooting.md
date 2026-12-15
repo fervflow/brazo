@@ -42,6 +42,34 @@ Destructive choices such as recreate, force, dry run and verbose are never saved
 `~/.local/state/brazo/logs/install-<timestamp>.log`. A failed phase prints the
 path again. The wizard’s review screen shows warnings before anything changes.
 
+### Why didn’t dotfiles run?
+
+Dotfiles is an optional post-install step and is off by default. Select “Run
+dotfiles after install” in the wizard, or pass `--with-dotfiles`. To apply it
+later against an existing brazo container:
+
+```bash
+./install.sh --dotfiles-only
+```
+
+`--dotfiles PATH|URL|auto` only selects the source. `--dotfiles-only` skips the
+wizard and the seven core phases.
+
+### The dotfiles post-install step failed
+
+brazo itself is still installed. The final summary marks the user layer as
+“needs attention”. Inspect the log, then retry from Termux:
+
+```bash
+./install.sh --dotfiles-only
+```
+
+or inside the guest:
+
+```bash
+cd ~/dotfiles && ./dotfiles status
+```
+
 ### Mod shortcuts trigger Android
 
 Brazo uses **left Alt** as Awesome’s `modkey` (`Mod1`). Use `Alt+r` for rofi;

@@ -16,6 +16,12 @@ reasons; several choices look odd in isolation and will regress if rewritten as
   verbose stay off unless chosen explicitly. Recreate/force require confirmation.
 - The wizard has no app checklist. Apps stay in `brazo-packages` so the two
   profiles remain the only install profiles.
+- Dotfiles is an optional post-install step, off by default, and is never one of
+  the seven core phases. `--with-dotfiles` enables it after `Verify`;
+  `--dotfiles-only` runs just that step. `Verify` must not depend on dotfiles.
+  `--dotfiles PATH|URL|auto` selects the source without enabling it.
+- The `toolchain` phase owns mise and the global runtimes; the dotfiles `mise`
+  module records the already-installed binary when the post-install step runs.
 - gum is optional. Missing gum, a failed install or `--tui-backend plain` falls
   back to the plain wizard. The flag-only path must remain dependency-free.
 - On Termux, invoke gum through `/system/bin/env -u LD_PRELOAD` (see
@@ -49,7 +55,7 @@ reasons; several choices look odd in isolation and will regress if rewritten as
 
 ## Before committing
 
-- Run `./tests/run.sh`; it must pass (currently 197 checks).
+- Run `./tests/run.sh`; it must pass (currently 209 checks).
 - Run `bash -n` is part of the suite; Python files are `py_compile`d.
 - Automated install tests must pass `--no-tui`; TUI behavior is verified manually
   in a TTY and on the tablet.

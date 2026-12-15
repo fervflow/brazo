@@ -344,6 +344,29 @@ check "catppuccin is the default theme" grep -q '^theme:        catppuccin$' "$T
 check "dotfiles default branch is master" grep -q '^dotfiles ref: master$' "$TMP/dryrun.log"
 check "dry-run does not write a real config" test ! -e "$HOME/.config/brazo/config"
 
+# Dotfiles is optional post-install and off by default.
+(
+  cd "$ROOT"
+  BRAZO_TEST_MODE=1 ./install.sh --dry-run --no-tui \
+    --distro debian --name debian --user testuser \
+    --skip-termux --skip-android --no-toolchain
+) >"$TMP/default-off.log" 2>&1
+check "dotfiles is off by default" grep -q '^dotfiles:     disabled$' "$TMP/default-off.log"
+check_not "default install has no post-install dotfiles" grep -q 'Optional post-install: dotfiles' "$TMP/default-off.log"
+check "core install has seven phases" grep -q '\[7/7\] Verify' "$TMP/default-off.log"
+
+(
+  cd "$ROOT"
+  BRAZO_TEST_MODE=1 ./install.sh --dry-run --no-tui --with-dotfiles \
+    --distro debian --name debian --user testuser \
+    --skip-termux --skip-android --no-toolchain
+) >"$TMP/with-dotfiles.log" 2>&1
+check "with-dotfiles enables the post-install step" grep -q '^dotfiles:     auto$' "$TMP/with-dotfiles.log"
+check "post-install dotfiles header appears" grep -q 'Optional post-install: dotfiles' "$TMP/with-dotfiles.log"
+check "post-install dotfiles follow verify" bash -c \
+  "awk '/\\[7\\/7\\] Verify/{v=NR} /Optional post-install: dotfiles/{p=NR} END{exit !(v && p && v < p)}' '$TMP/with-dotfiles.log'"
+check "dotfiles plan runs after the core" grep -q '\[plan\].*git.*clone.*dotfiles' "$TMP/with-dotfiles.log"
+
 # The guest user is guessed when --user is omitted.
 (
   cd "$ROOT"
@@ -422,7 +445,7 @@ check_not "no-color disables ANSI output" grep -q $'\033' "$TMP/no-color.log"
   mkdir -p "$HOME/.config/brazo" "$XDG_STATE_HOME/brazo"
   printf 'BRAZO_DISTRO=existing-container\nBRAZO_DISTRO_FAMILY=arch\nBRAZO_GPU_MODE=kgsl\nBRAZO_RESOLUTION=1600x1024\nBRAZO_DPI=140\nBRAZO_THEME=daybreak\n' \
     > "$HOME/.config/brazo/config"
-  printf 'BRAZO_NAME=answer-container\nBRAZO_GPU_MODE=llvmpipe\nBRAZO_THEME=everforest\n' \
+  printf 'BRAZO_NAME=answer-container\nBRAZO_GPU_MODE=llvmpipe\nBRAZO_THEME=everforest\nBRAZO_WITH_DOTFILES=1\n' \
     > "$XDG_STATE_HOME/brazo/answers.env"
   # shellcheck source=/dev/null
   source "$ROOT/lib/common.sh"
@@ -430,15 +453,16 @@ check_not "no-color disables ANSI output" grep -q $'\033' "$TMP/no-color.log"
   source "$ROOT/lib/args.sh"
   load_session_defaults
   load_answers
-  printf '%s|%s|%s|%s|%s|%s\n' "$NAME" "$GPU_MODE" "$RESOLUTION" "$DPI" "$THEME" "$DISTRO"
+  printf '%s|%s|%s|%s|%s|%s|%s\n' "$NAME" "$GPU_MODE" "$RESOLUTION" "$DPI" "$THEME" "$DISTRO" "$WITH_DOTFILES"
   GPU_MODE=auto
   GPU_EXPLICIT=1
   load_answers
   printf 'explicit|%s\n' "$GPU_MODE"
 ) >"$TMP/defaults.log" 2>&1
 check "session config preselects the container" grep -q '^answer-container|' "$TMP/defaults.log"
-check "saved answers override the session config" grep -q '^answer-container|llvmpipe|1600x1024|140|everforest|arch$' "$TMP/defaults.log"
+check "saved answers override the session config" grep -q '^answer-container|llvmpipe|1600x1024|140|everforest|arch|0$' "$TMP/defaults.log"
 check "explicit flags survive saved answers" grep -q '^explicit|auto$' "$TMP/defaults.log"
+check "saved answers do not enable dotfiles" grep -q '^answer-container|.*|0$' "$TMP/defaults.log"
 
 # --- brazo/dotfiles boundary ------------------------------------------------
 
@@ -449,10 +473,33 @@ chmod +x "$TMP/local-dotfiles/dotfiles"
   cd "$ROOT"
   BRAZO_TEST_MODE=1 ./install.sh --dry-run --no-tui \
     --distro debian --name debian --user testuser \
-    --dotfiles "$TMP/local-dotfiles" --skip-termux --skip-android --no-toolchain
+    --with-dotfiles --dotfiles "$TMP/local-dotfiles" \
+    --skip-termux --skip-android --no-toolchain
 ) >"$TMP/local-dotfiles.log" 2>&1
 check "local dotfiles source is staged" grep -q 'cloning the local dotfiles checkout' "$TMP/local-dotfiles.log"
 check_not "local dotfiles staging never deletes the checkout" grep -q 'rm -rf ~/dotfiles' "$TMP/local-dotfiles.log"
+
+# --dotfiles-only skips the core phases and requires an existing container.
+mkdir -p "$TMP/fakebin"
+printf '#!/bin/sh\nif [ "$1" = help ]; then echo "proot-distro 5.11.0"; fi\nif [ "$1" = list ]; then echo debian; fi\nexit 0\n' > "$TMP/fakebin/proot-distro"
+chmod +x "$TMP/fakebin/proot-distro"
+(
+  cd "$ROOT"
+  PATH="$TMP/fakebin:$PATH" BRAZO_TEST_MODE=1 ./install.sh --dotfiles-only \
+    --dry-run --no-tui --distro debian --name debian --user testuser
+) >"$TMP/dotfiles-only.log" 2>&1
+check "dotfiles-only runs the post-install step" grep -q 'dotfiles post-install: planned (dry run)' "$TMP/dotfiles-only.log"
+check_not "dotfiles-only skips the core phases" grep -q '\[1/7\]' "$TMP/dotfiles-only.log"
+check "dotfiles-only skips the wizard" grep -q '^dotfiles only: yes$' "$TMP/dotfiles-only.log"
+
+if ( cd "$ROOT" && ./install.sh --dotfiles-only --no-dotfiles --no-tui \
+      --user testuser >/dev/null 2>&1 ); then
+  printf 'FAIL --dotfiles-only rejects --no-dotfiles\n' >&2
+  fail=$((fail + 1))
+else
+  printf 'ok   --dotfiles-only rejects --no-dotfiles\n'
+  pass=$((pass + 1))
+fi
 
 check "dotfiles contract exists" test -f "$ROOT/docs/dotfiles-contract.md"
 check "contract documents the clone policy" grep -q 'never deleted' "$ROOT/docs/dotfiles-contract.md"

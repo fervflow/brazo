@@ -26,19 +26,16 @@ device-specific.
 
 ## Quick start
 
-Create your own remote once (optional):
-
-```bash
-cd brazo
-git remote add origin git@github.com:<you>/brazo.git
-git push -u origin main
-```
-
-On the tablet, in Termux (GitHub build):
+On the tablet, in Termux (GitHub build), clone the repository with SSH or HTTPS:
 
 ```bash
 pkg install -y git
-git clone <your-brazo-remote> ~/brazo
+
+# SSH
+git clone git@github.com:fervflow/brazo.git ~/brazo
+# or HTTPS
+git clone https://github.com/fervflow/brazo.git ~/brazo
+
 cd ~/brazo
 ./install.sh
 ```
@@ -64,8 +61,9 @@ After it finishes:
 5. Tap **Brazo-Packages** or **Brazo-Settings** for the optional app and theme menus.
 
 The installer is safe to re-run. It reuses an existing container unless you choose
-**Recreate**, backs up replaced files, reuses an existing `~/dotfiles` checkout,
-and writes state under `~/.local/state/brazo/`.
+**Recreate**, backs up replaced files, reuses an existing `~/dotfiles` checkout
+when the optional post-install dotfiles step is enabled, and writes state under
+`~/.local/state/brazo/`.
 
 ---
 
@@ -79,7 +77,7 @@ and writes state under `~/.local/state/brazo/`.
 | User | guessed/editable in the wizard (`--user` for automation); sudoers entry for guest admin |
 | X11 | AwesomeWM, picom, rofi, Kitty, xfce4-terminal, fonts, Nerd Font |
 | GPU | `auto` → KGSL if a preflight passes, else llvmpipe; one retry in software |
-| Shell | Your `fervflow/dotfiles` layered installer, with mise for Node/Python/pnpm |
+| Shell | Optional post-install: `fervflow/dotfiles` layered installer (off by default; `--with-dotfiles`) |
 | Toolchain | mise, Playwright Chromium, opencode (profile `toolchain`) |
 | Theme | Catppuccin by default; GTK, Awesome, kitty and rofi colors; switch with `brazo-theme` or `brazo-settings` |
 | Launcher | Termux:Widget scripts `Brazo`, `Brazo-SAFE`, `Brazo-Stop`, `Brazo-Packages`, `Brazo-Settings` |
@@ -110,10 +108,12 @@ external installers; the rest are repository packages. See
 --resolution WxH          X root (default: 1920x1200)
 --dpi N                   X11 DPI (default: 120)
 --theme NAME              Initial palette (default: catppuccin)
---dotfiles PATH|URL|auto  Dotfiles source (default: auto; local, else GitHub)
+--dotfiles PATH|URL|auto  Source for the optional post-install step
 --dotfiles-branch NAME    Branch or tag for a remote clone
 --dotfiles-update         git pull --ff-only an existing clean checkout
---no-dotfiles             Skip dotfiles
+--with-dotfiles           Run the optional dotfiles step after brazo is installed
+--dotfiles-only           Only run the optional dotfiles step (brazo must exist)
+--no-dotfiles             Explicitly disable the dotfiles step (default)
 --no-toolchain            Skip mise, Playwright and opencode
 --skip-storage            Skip termux-setup-storage
 --skip-termux             Assume Termux packages are installed
@@ -139,7 +139,9 @@ Examples:
 ./install.sh
 ./install.sh --distro arch --profile lean
 ./install.sh --dry-run
-./install.sh --no-tui --yes --user yourname --dotfiles /home/fer/Projects/dotfiles
+./install.sh --with-dotfiles
+./install.sh --dotfiles-only
+./install.sh --no-tui --yes --user yourname --with-dotfiles --dotfiles /home/fer/Projects/dotfiles
 ./install.sh --no-tui --yes --user yourname --recreate
 ```
 
@@ -156,7 +158,9 @@ The wizard has six grouped screens:
    Termux:X11, Termux:Widget, KGSL, proot-distro and adb status.
 2. **System** — distribution, profile, guest user and container.
 3. **Display & appearance** — GPU policy, resolution, DPI and theme.
-4. **Dotfiles** — enable, source, branch and optional `git pull --ff-only`.
+4. **Dotfiles** — optional post-install step, off by default; source, branch and
+   optional `git pull --ff-only`. It is visibly separate from the core phases
+   and runs only after brazo is installed and verified.
 5. **Options** — storage, adb, recreate, force, dry run, verbose, skip Termux.
 6. **Review** — every choice and warning, then install or show the dry-run plan.
 
@@ -166,9 +170,12 @@ Defaults come from detection, an existing container, the current
 dry run and verbose are never persisted. See [docs/tui.md](docs/tui.md) for the
 screen map, keys and backend behavior.
 
-Progress is line-based so package-manager output stays visible. Each phase shows
-its number, result and elapsed time; warnings are counted in the final summary.
-The full transcript is written to `~/.local/state/brazo/logs/install-<time>.log`.
+Progress is line-based so package-manager output stays visible. The seven core
+platform phases show their number, result and elapsed time; warnings are counted
+in the final summary. The optional dotfiles step runs after `Verify` and is
+labelled `Optional post-install: dotfiles`; it is not included in the `[n/7]`
+count. The full transcript is written to
+`~/.local/state/brazo/logs/install-<time>.log`.
 
 The installer never adds an app checklist. Editor, browser, media, document and
 image apps remain post-install choices in `brazo-packages`.
@@ -184,7 +191,8 @@ install.sh
   lib/tui.sh         gum/plain widgets, palette, symbols and layout
   lib/wizard.sh      six-screen wizard, review and answer persistence
   lib/phases.sh      preflight -> Termux -> adb -> distro -> guest
-                     -> dotfiles -> toolchain -> launcher -> verify
+                     -> toolchain -> launcher -> verify
+                     (then optional post-install dotfiles)
   payload/termux/    Brazo, Brazo-SAFE, Brazo-Stop, Brazo-Packages, Brazo-Settings
   payload/guest/     setup, start-awesome, brazo-theme, settings, packages, doctor, toolchain
   payload/themes/    Catppuccin, Latte, Everforest, Tokyo Night, Daybreak, Nightfall
@@ -356,10 +364,18 @@ not fire. To add a theme, put it under `~/.config/brazo/themes/<name>/` with a
 
 ---
 
-## Dotfiles
+## Dotfiles (optional post-install)
 
 Brazo consumes `fervflow/dotfiles` as an external Git repository. It never vendors
-or copies the source into this repository.
+or copies the source into this repository. Dotfiles is **off by default** and is
+never one of the core platform phases.
+
+- `./install.sh --with-dotfiles` or the wizard checkbox runs it **after**
+  brazo is installed and verified.
+- `./install.sh --dotfiles-only` runs only the user-layer step later against an
+  existing brazo container.
+- `--dotfiles PATH|URL|auto` selects the source; it does not enable the step.
+- A failed dotfiles step leaves brazo installed and reports “needs attention”.
 
 - Remote source: `https://github.com/fervflow/dotfiles.git`, branch/tag `master`.
 - Target: `~/dotfiles`.
@@ -384,15 +400,15 @@ DOTFILES_SKIP_DEPS=1 DOTFILES_NO_SUDO=1 \
   ./dotfiles --yes apply zsh bash-bridge prompt-omp terminal-kitty git
 ```
 
-With the `toolchain` profile, `mise` is added to that list. brazo installs the
-global runtimes (Node/Python/pnpm, Playwright, opencode); dotfiles owns the mise
-binary and its shell activation.
+With the `toolchain` profile, `mise` is added to that list. brazo’s toolchain
+phase installs the mise binary and the global runtimes (Node/Python/pnpm,
+Playwright, opencode); when the optional dotfiles step runs later, its `mise`
+module detects the existing binary and records it.
 
-To refresh the user layer without reinstalling the desktop:
+To run only the user layer later against the installed brazo container:
 
 ```bash
-./install.sh --no-tui --yes --profile lean --user yourname \
-  --skip-termux --skip-android --no-toolchain
+./install.sh --dotfiles-only
 ```
 
 or, inside the guest:
@@ -414,6 +430,8 @@ The tests cover:
 
 - argument parsing, help/version and the `dev` → `toolchain` alias;
 - the non-TTY `--no-tui` path, default guest-user guessing and validation;
+- dotfiles default-off, `--with-dotfiles`, `--dotfiles-only`, and the post-install
+  placement after the seven core phases;
 - Python theme generation for standard Omarchy themes and the named-ANSI
   Daybreak/Nightfall palettes;
 - conditional Kitty/Alacritty color fragments for installed terminals;

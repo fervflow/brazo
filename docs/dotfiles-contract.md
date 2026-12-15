@@ -15,6 +15,22 @@ The canonical dotfiles repository is
 repository. It does **not** vendor the dotfiles source into the brazo repository
 or payload.
 
+## When it runs
+
+Dotfiles is **not part of the seven core brazo phases** and is **off by
+default**.
+
+- The default brazo install provisions and verifies the platform only.
+- The wizard has an unchecked “Run dotfiles after install” option; the CLI
+  equivalent is `--with-dotfiles`.
+- When enabled, the dotfiles step runs **after** `Verify` and after brazo is
+  reported installed. It is labelled `Optional post-install: dotfiles`.
+- `./install.sh --dotfiles-only` runs only this user-layer step later against an
+  existing brazo container, without re-running the core phases.
+- `--dotfiles PATH|URL|auto` selects the source but does not enable the step.
+- A failed dotfiles step does not undo or invalidate the brazo installation;
+  it is reported as a warning with a retry command.
+
 ## Source and checkout policy
 
 - Default source: `https://github.com/fervflow/dotfiles.git`
@@ -64,7 +80,7 @@ proot does not provide.
 
 ## Required base commands
 
-brazo must provide these before applying dotfiles:
+The brazo platform must provide these before the optional post-install dotfiles step:
 
 - `zsh`, `git`, `fzf`
 - `kitty`
@@ -72,10 +88,11 @@ brazo must provide these before applying dotfiles:
 - `python3` (guest scripts and theme generation)
 - a Nerd Font (brazo installs JetBrainsMono Nerd Font)
 
-The `mise` binary is installed by the dotfiles `mise` module, which runs before
-brazo’s toolchain phase. brazo’s `toolchain.sh` installs mise only as a fallback
-when dotfiles are disabled. Global Node/Python/pnpm runtimes, Playwright Chromium
-and opencode are brazo toolchain-profile provisioning, not dotfiles.
+The `mise` binary is installed by brazo’s `toolchain` profile, together with
+the global Node/Python/pnpm runtimes, Playwright Chromium and opencode. When the
+optional dotfiles step runs later, its `mise` module detects the existing binary
+and records it. On other platforms without brazo’s toolchain profile, the
+dotfiles `mise` module remains the installer.
 
 ## File ownership
 
@@ -115,9 +132,10 @@ follows brazo’s palette.
   clear message.
 - `git clone`/update failure: brazo warns, keeps any existing checkout, and
   prints the retry command.
-- `dotfiles apply` failure: brazo warns, continues the desktop installation, and
-  the verify phase reports the incomplete manifest. The retry command is
-  `cd ~/dotfiles && ./dotfiles status`.
+- `dotfiles apply` failure: the optional post-install step warns and leaves the
+  brazo platform installed; the post-step summary reports “needs attention”.
+  The retry command is `cd ~/dotfiles && ./dotfiles status` (or
+  `./install.sh --dotfiles-only` from Termux).
 
 ## Compatibility and refs
 

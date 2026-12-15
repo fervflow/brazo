@@ -26,7 +26,8 @@ THEME=${THEME:-catppuccin}
 DOTFILES_SOURCE=${DOTFILES_SOURCE:-auto}
 DOTFILES_BRANCH=${DOTFILES_BRANCH:-master}
 DOTFILES_UPDATE=${DOTFILES_UPDATE:-0}
-WITH_DOTFILES=${WITH_DOTFILES:-1}
+WITH_DOTFILES=${WITH_DOTFILES:-0}
+DOTFILES_ONLY=${DOTFILES_ONLY:-0}
 WITH_TOOLCHAIN=${WITH_TOOLCHAIN:-1}
 SKIP_STORAGE=${SKIP_STORAGE:-0}
 ADB_SERIAL=${ADB_SERIAL:-}
@@ -52,10 +53,12 @@ Options:
   --resolution WxH          Termux:X11 X root (default: 1920x1200)
   --dpi N                   X11 DPI (default: 120)
   --theme NAME              Initial palette (default: catppuccin)
-  --dotfiles PATH|URL|auto  Dotfiles source (default: auto; local path, else GitHub)
+  --dotfiles PATH|URL|auto  Source for the optional post-install step (needs --with-dotfiles)
   --dotfiles-branch NAME    Branch or tag for a remote clone
   --dotfiles-update         Update an existing clean checkout with git pull --ff-only
-  --no-dotfiles             Do not install dotfiles
+  --with-dotfiles           Run the optional dotfiles step after brazo is installed
+  --dotfiles-only           Only run the optional dotfiles step (brazo must exist)
+  --no-dotfiles             Explicitly disable the dotfiles step (default)
   --no-toolchain            Skip mise toolchains, Playwright and opencode
   --skip-storage            Do not run termux-setup-storage
   --skip-termux             Assume Termux packages are already installed
@@ -88,7 +91,8 @@ Examples:
   ./install.sh
   ./install.sh --distro arch --profile lean
   ./install.sh --dry-run --no-tui --user yourname
-  ./install.sh --profile toolchain --user yourname --dotfiles /home/fer/Projects/dotfiles
+  ./install.sh --with-dotfiles --dotfiles /home/fer/Projects/dotfiles
+  ./install.sh --dotfiles-only
 EOF
 }
 
@@ -107,6 +111,8 @@ parse_args() {
       --dotfiles-branch) shift; DOTFILES_BRANCH=${1:-}; DOTFILES_BRANCH_EXPLICIT=1; [[ -n $DOTFILES_BRANCH ]] || die "--dotfiles-branch needs a value" ;;
       --dotfiles-update) DOTFILES_UPDATE=1 ;;
       --no-dotfiles-update) DOTFILES_UPDATE=0 ;;
+      --with-dotfiles) WITH_DOTFILES=1; WITH_DOTFILES_EXPLICIT=1 ;;
+      --dotfiles-only) DOTFILES_ONLY=1; WITH_DOTFILES=1; WITH_DOTFILES_EXPLICIT=1 ;;
       --no-dotfiles) WITH_DOTFILES=0; WITH_DOTFILES_EXPLICIT=1 ;;
       --no-toolchain|--no-dev) NO_TOOLCHAIN=1 ;;
       --skip-storage) SKIP_STORAGE=1 ;;
@@ -214,7 +220,6 @@ load_answers() {
       BRAZO_THEME) (( THEME_EXPLICIT )) || THEME=$value ;;
       BRAZO_DOTFILES_SOURCE) (( DOTFILES_SOURCE_EXPLICIT )) || DOTFILES_SOURCE=$value ;;
       BRAZO_DOTFILES_BRANCH) (( DOTFILES_BRANCH_EXPLICIT )) || DOTFILES_BRANCH=$value ;;
-      BRAZO_WITH_DOTFILES) (( WITH_DOTFILES_EXPLICIT )) || WITH_DOTFILES=$value ;;
     esac
   done < "$file"
 }
@@ -246,6 +251,9 @@ validate_config() {
   [[ -f $ROOT_DIR/payload/themes/$THEME/colors.toml ]] || die "unknown theme: $THEME"
   [[ $NAME =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "invalid container name: $NAME"
   [[ $WITH_DOTFILES == 0 || $WITH_DOTFILES == 1 ]] || die "invalid dotfiles toggle: $WITH_DOTFILES"
+  if (( DOTFILES_ONLY )) && (( ! WITH_DOTFILES )); then
+    die "--dotfiles-only cannot be combined with --no-dotfiles"
+  fi
   [[ $DOTFILES_UPDATE == 0 || $DOTFILES_UPDATE == 1 ]] || die "invalid dotfiles update toggle: $DOTFILES_UPDATE"
   if (( WITH_DOTFILES )); then
     [[ -n $DOTFILES_BRANCH ]] || die "dotfiles branch must not be empty"
@@ -269,6 +277,7 @@ theme:        $THEME
 dotfiles:     $([[ $WITH_DOTFILES == 1 ]] && printf '%s' "$DOTFILES_SOURCE" || printf 'disabled')
 dotfiles ref: $DOTFILES_BRANCH
 dotfiles upd: $([[ $DOTFILES_UPDATE == 1 ]] && printf yes || printf no)
+dotfiles only: $([[ $DOTFILES_ONLY == 1 ]] && printf yes || printf no)
 toolchain:    $([[ $WITH_TOOLCHAIN == 1 ]] && printf yes || printf no)
 dry run:      $([[ $DRY_RUN == 1 ]] && printf yes || printf no)
 EOF

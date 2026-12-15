@@ -56,13 +56,31 @@ main() {
   detect_all
 
   local use_tui=0
-  if tui_should_run; then
+  if (( DOTFILES_ONLY )); then
+    load_session_defaults
+    load_answers
+  elif tui_should_run; then
     use_tui=1
     load_session_defaults
     load_answers
   fi
   resolve_defaults
   validate_config
+
+  if (( DOTFILES_ONLY )); then
+    preflight_required
+    if ! container_exists; then
+      die "container $NAME not found; install brazo first or pass --name NAME"
+    fi
+    start_logging
+    info "brazo optional user layer"
+    resolved_config
+    echo
+    post_dotfiles_begin
+    post_install_dotfiles
+    print_dotfiles_summary
+    return 0
+  fi
 
   if (( use_tui )); then
     preflight_required
@@ -105,17 +123,26 @@ main() {
 
   echo
 
-  # The order matters: Termux packages and Android settings first, then the
-  # guest, then the user layer (which installs mise), then toolchains, then the
-  # launcher.
+  # Seven core platform phases. Dotfiles is never part of this sequence: it
+  # runs below as an optional post-install user-layer step.
   run_phase "Termux packages" phase_termux
   run_phase "Android settings" phase_android
   run_phase "Guest distribution" phase_distro
   run_phase "Guest base setup" phase_guest
-  run_phase "Dotfiles" phase_dotfiles
   run_phase "Toolchain" phase_toolchain
   run_phase "Launcher" phase_launcher
   run_phase "Verify" phase_verify
+
+  if (( DRY_RUN )); then
+    ok "brazo platform plan complete"
+  else
+    ok "brazo platform installed"
+  fi
+
+  if (( WITH_DOTFILES )); then
+    post_dotfiles_begin
+    post_install_dotfiles
+  fi
 
   print_install_summary
 }

@@ -98,6 +98,9 @@ dotfiles_is_url() {
   [[ $DOTFILES_SOURCE == http://* || $DOTFILES_SOURCE == https://* || $DOTFILES_SOURCE == git@* ]]
 }
 
+DOTFILES_RESOLVED=${DOTFILES_RESOLVED:-}
+DOTFILES_IS_LOCAL=${DOTFILES_IS_LOCAL:-0}
+
 resolve_dotfiles() {
   if (( ! WITH_DOTFILES )); then
     DOTFILES_RESOLVED=""

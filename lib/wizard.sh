@@ -359,33 +359,35 @@ wizard_edit_dotfiles_branch() {
 wizard_dotfiles_screen() {
   local choice
   while :; do
-    tui_header "Dotfiles" "step 4 of 6"
+    tui_header "Dotfiles" "step 4 of 6 · optional post-install"
     if (( WITH_DOTFILES )); then
-      tui_kv "Install dotfiles" "yes"
+      resolve_dotfiles
+      tui_kv "Run after install" "yes"
       tui_kv "Source" "$(wizard_dotfiles_source_label)"
-      if [[ $DOTFILES_IS_LOCAL != 1 ]]; then
+      if [[ ${DOTFILES_IS_LOCAL:-0} != 1 ]]; then
         tui_kv "Branch" "$DOTFILES_BRANCH"
       fi
       tui_kv "Update checkout" "$([[ $DOTFILES_UPDATE == 1 ]] && printf yes || printf no)"
     else
-      tui_kv "Install dotfiles" "no"
+      tui_kv "Run after install" "no"
+      tui_note "Optional user layer. It runs only after brazo is installed and verified."
     fi
     tui_note "Target: ~/dotfiles. Existing checkouts are reused and never deleted."
     tui_footer
     choice=$(tui_menu "Select a field" \
-      "Install dotfiles: $([[ $WITH_DOTFILES == 1 ]] && printf yes || printf no)" \
+      "Run dotfiles after install: $([[ $WITH_DOTFILES == 1 ]] && printf yes || printf no)" \
       "Source" "Branch" "Update checkout: $([[ $DOTFILES_UPDATE == 1 ]] && printf yes || printf no)" \
       "Continue" "Back") || return $WIZ_BACK
 
     case $choice in
-      "Install dotfiles:"*)
+      "Run dotfiles after install:"*)
         WITH_DOTFILES=$((1 - WITH_DOTFILES))
         WITH_DOTFILES_EXPLICIT=1
         ;;
       Source) wizard_edit_dotfiles_source || continue ;;
       Branch)
         if (( ! WITH_DOTFILES )); then
-          tui_status warn "Dotfiles are disabled."
+          tui_status warn "Dotfiles will not run after installation."
           tui_pause
         elif [[ $DOTFILES_IS_LOCAL == 1 ]]; then
           tui_status warn "The branch only applies to a remote clone."
@@ -506,7 +508,11 @@ wizard_review_screen() {
     tui_header "Review" "step 6 of 6 · nothing has been changed yet"
     tui_kv "System" "$(wizard_distro_label) · $PROFILE · $USER_NAME · $NAME"
     tui_kv "Display" "$GPU_MODE · $RESOLUTION · ${DPI} DPI · $THEME"
-    tui_kv "Dotfiles" "$(wizard_dotfiles_source_label)"
+    if (( WITH_DOTFILES )); then
+      tui_kv "Post-install" "dotfiles → $(wizard_dotfiles_source_label)"
+    else
+      tui_kv "Post-install" "dotfiles off (run later with --dotfiles-only)"
+    fi
     tui_kv "Options" \
       "storage $([[ $SKIP_TERMUX == 1 ]] && printf 'n/a' || { [[ $SKIP_STORAGE == 1 ]] && printf no || printf yes; }) · adb $([[ $SKIP_ANDROID == 1 ]] && printf no || printf yes) · recreate $([[ $RECREATE == 1 ]] && printf yes || printf no) · force $([[ $FORCE == 1 ]] && printf yes || printf no)"
 
@@ -564,7 +570,6 @@ wizard_save_answers() {
     printf 'BRAZO_RESOLUTION=%s\n' "$RESOLUTION"
     printf 'BRAZO_DPI=%s\n' "$DPI"
     printf 'BRAZO_THEME=%s\n' "$THEME"
-    printf 'BRAZO_WITH_DOTFILES=%s\n' "$WITH_DOTFILES"
     printf 'BRAZO_DOTFILES_SOURCE=%s\n' "$DOTFILES_SOURCE"
     printf 'BRAZO_DOTFILES_BRANCH=%s\n' "$DOTFILES_BRANCH"
   } > "$file"

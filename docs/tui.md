@@ -8,10 +8,13 @@ Automation paths:
 ```sh
 ./install.sh --no-tui --yes --user yourname
 ./install.sh --no-tui --dry-run --user yourname
+./install.sh --with-dotfiles
+./install.sh --dotfiles-only
 ```
 
-The wizard is skipped automatically when stdin/stdout/stderr are not a TTY, and
-when `--yes` is passed. `--no-tui` is the explicit form; tests use it.
+The wizard is skipped automatically when stdin/stdout/stderr are not a TTY, when
+`--yes` is passed, and for `--dotfiles-only`. `--no-tui` is the explicit form;
+tests use it.
 
 ## Screens
 
@@ -41,11 +44,19 @@ proot-distro) stop before the wizard with a styled error.
 
 ### 4. Dotfiles
 
-- Install dotfiles: yes/no.
+Optional post-install step, **off by default**.
+
+- Run dotfiles after install: yes/no.
 - Source: auto (local checkout if found, else GitHub), GitHub, or a local
   path/URL.
 - Branch/tag for a remote clone.
 - Update checkout: clean `git pull --ff-only` only.
+
+When enabled, it runs only **after** the seven core phases and `Verify`, with its
+own `Optional post-install: dotfiles` header. It is not counted in `[n/7]` and
+does not affect the platform verification. `--with-dotfiles` preselects yes;
+`--dotfiles PATH|URL|auto` only selects the source. `--dotfiles-only` runs just
+this step against an existing brazo container.
 
 The target is always `~/dotfiles`. Existing checkouts are reused and never
 deleted. The exact contract is [dotfiles-contract.md](dotfiles-contract.md).
@@ -105,17 +116,21 @@ to `~/.local/state/brazo/answers.env`. Destructive choices (`recreate`, `force`,
 `dry run`, `verbose`) are never persisted.
 
 Delete `answers.env` to reset the wizard. `--no-tui` and `--yes` do not read the
-saved answers.
+saved answers. The dotfiles opt-in is not loaded from saved answers: it stays
+off unless selected in this run or passed as `--with-dotfiles`.
 
 ## Progress and logs
 
-After confirmation, eight phases print `[n/8]` headers and completion lines with
-elapsed time and warning counts. Package-manager output stays visible.
+After confirmation, seven core phases print `[n/7]` headers and completion lines
+with elapsed time and warning counts. Package-manager output stays visible. If
+selected, the optional dotfiles step runs after `Verify` as an unnumbered
+post-install block and reports its own status; its failure leaves brazo
+installed and marks the user layer “needs attention”.
 
 The full transcript is written to
 `~/.local/state/brazo/logs/install-<timestamp>.log`. The final summary repeats
-the log path and the next steps. A failed phase exits non-zero and prints the log
-path.
+the log path and the next steps. A failed core phase exits non-zero and prints
+the log path.
 
 ## Tests
 

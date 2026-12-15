@@ -13,10 +13,11 @@ fi
 export PATH="$HOME/.local/bin:$PATH"
 export UV_LINK_MODE=copy
 
-# The dotfiles `mise` module is the canonical user-level installer. This is the
-# fallback for --no-dotfiles and for a standalone toolchain profile.
+# The toolchain profile provisions mise and the global runtimes. If dotfiles
+# is applied later as the optional post-install step, its mise module detects
+# this binary and records it.
 if ! command -v mise >/dev/null 2>&1; then
-  echo "brazo toolchain: installing mise (dotfiles fallback)"
+  echo "brazo toolchain: installing mise"
   if ! curl -fsSL https://mise.run | sh; then
     warn "mise install failed"
   fi

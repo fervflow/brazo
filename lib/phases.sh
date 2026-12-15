@@ -3,9 +3,10 @@
 #
 # Installer phases. Each phase is idempotent and safe to re-run.
 
-PHASE_TOTAL=8
+PHASE_TOTAL=7
 PHASE_INDEX=0
 INSTALL_START=${INSTALL_START:-0}
+DOTFILES_POST_STATUS=${DOTFILES_POST_STATUS:-skipped}
 
 format_duration() {
   local seconds=${1:-0}
@@ -62,6 +63,39 @@ run_phase() {
   fi
 }
 
+post_dotfiles_begin() {
+  printf '\n  %s%s%s %sOptional post-install: dotfiles%s\n' \
+    "${TUI_ACCENT:-$C_BLUE}" "${TUI_SYM_SECTION:-◆}" "${TUI_RESET:-$C_RESET}" \
+    "${TUI_BOLD:-$C_BOLD}" "${TUI_RESET:-$C_RESET}"
+}
+
+dotfiles_post_status_label() {
+  case ${DOTFILES_POST_STATUS:-skipped} in
+    ok) printf 'applied' ;;
+    failed) printf 'needs attention' ;;
+    dry-run) printf 'planned (dry run)' ;;
+    *) printf 'not requested' ;;
+  esac
+}
+
+print_dotfiles_summary() {
+  local elapsed=$(( $(date +%s) - ${INSTALL_START:-$(date +%s)} ))
+  local warnings=$WARN_COUNT
+
+  printf '\n  %s%s%s %s\n' \
+    "$([[ $DOTFILES_POST_STATUS == failed ]] && printf '%s' "${TUI_WARN:-$C_YELLOW}" || printf '%s' "${TUI_SUCCESS:-$C_GREEN}")" \
+    "$([[ $DOTFILES_POST_STATUS == failed ]] && printf '%s' "${TUI_SYM_WARN:-WARN}" || printf '%s' "${TUI_SYM_OK:-OK}")" \
+    "${TUI_RESET:-$C_RESET}" \
+    "dotfiles post-install: $(dotfiles_post_status_label)"
+  printf '  %s%s%s\n' \
+    "${TUI_MUTED:-$C_DIM}" \
+    "$(format_duration "$elapsed") · ${warnings} warning$([[ $warnings == 1 ]] && printf '' || printf 's')" \
+    "${TUI_RESET:-$C_RESET}"
+  if [[ -n ${LOG_FILE:-} ]]; then
+    printf '  %slog  %s%s\n' "${TUI_MUTED:-$C_DIM}" "$LOG_FILE" "${TUI_RESET:-$C_RESET}"
+  fi
+}
+
 print_install_summary() {
   local elapsed=$(( $(date +%s) - ${INSTALL_START:-$(date +%s)} ))
   local warnings=$WARN_COUNT
@@ -76,6 +110,9 @@ print_install_summary() {
     "${TUI_MUTED:-$C_DIM}" \
     "$(format_duration "$elapsed") · ${warnings} warning$([[ $warnings == 1 ]] && printf '' || printf 's')" \
     "${TUI_RESET:-$C_RESET}"
+
+  printf '  %suser layer   %s%s\n' \
+    "${TUI_MUTED:-$C_DIM}" "$(dotfiles_post_status_label)" "${TUI_RESET:-$C_RESET}"
 
   if [[ -n ${LOG_FILE:-} ]]; then
     printf '  %slog  %s%s\n' "${TUI_MUTED:-$C_DIM}" "$LOG_FILE" "${TUI_RESET:-$C_RESET}"
@@ -93,6 +130,8 @@ print_install_summary() {
   printf '    3. Use Brazo-SAFE if KGSL is unstable.\n'
   if (( WITH_DOTFILES )); then
     printf '    4. In the guest: cd ~/dotfiles && ./dotfiles status\n'
+  else
+    printf '    4. Optional user layer: ./install.sh --dotfiles-only\n'
   fi
 }
 
@@ -371,8 +410,19 @@ phase_toolchain() {
 }
 
 dotfiles_guest_state() {
-  # Prints: missing | git | plain
+  # Prints: missing | git | plain | unknown.
   if (( DRY_RUN )); then
+    if [[ ${BRAZO_TEST_MODE:-0} != 1 ]] && container_exists; then
+      local state
+      state=$(proot-distro login "$NAME" --user "$USER_NAME" --shared-tmp -- \
+        /bin/bash -lc 'if [ ! -e "$HOME/dotfiles" ]; then echo missing; elif [ -d "$HOME/dotfiles/.git" ]; then echo git; else echo plain; fi' \
+        2>/dev/null) || state=unknown
+      case $state in
+        missing|git|plain) printf '%s\n' "$state" ;;
+        *) printf 'unknown\n' ;;
+      esac
+      return 0
+    fi
     printf 'unknown\n'
     return 0
   fi
@@ -418,13 +468,16 @@ stage_local_dotfiles() {
     "mkdir -p ~/dotfiles && tar -xzf /opt/brazo-dotfiles.tar.gz -C ~/dotfiles && rm -f /opt/brazo-dotfiles.tar.gz" || return 1
 }
 
-phase_dotfiles() {
+post_install_dotfiles() {
   if (( ! WITH_DOTFILES )); then
-    ok "dotfiles disabled"
+    DOTFILES_POST_STATUS=skipped
     return 0
   fi
-
-
+  if (( DRY_RUN )); then
+    DOTFILES_POST_STATUS=dry-run
+  else
+    DOTFILES_POST_STATUS=ok
+  fi
   if [[ -z ${DOTFILES_RESOLVED:-} ]]; then
     resolve_dotfiles
   fi
@@ -449,16 +502,18 @@ phase_dotfiles() {
     missing|unknown)
       if [[ $DOTFILES_IS_LOCAL == 1 ]]; then
         info "cloning the local dotfiles checkout into ~/dotfiles"
-        stage_local_dotfiles || {
+        if ! stage_local_dotfiles; then
           warn "could not stage the local dotfiles checkout; skipping"
+          DOTFILES_POST_STATUS=failed
           return 0
-        }
+        fi
       else
-        run_guest_shell "$USER_NAME" \
-          "git clone --depth 1 --branch $(printf '%q' "$DOTFILES_BRANCH") $(printf '%q' "$DOTFILES_RESOLVED") ~/dotfiles" || {
+        if ! run_guest_shell "$USER_NAME" \
+          "git clone --depth 1 --branch $(printf '%q' "$DOTFILES_BRANCH") $(printf '%q' "$DOTFILES_RESOLVED") ~/dotfiles"; then
           warn "could not clone dotfiles from $DOTFILES_RESOLVED; skipping"
+          DOTFILES_POST_STATUS=failed
           return 0
-        }
+        fi
       fi
       ;;
   esac
@@ -468,9 +523,11 @@ phase_dotfiles() {
     modules="zsh bash-bridge prompt-omp mise terminal-kitty git"
   fi
 
-  run_guest_shell "$USER_NAME" \
-    "cd ~/dotfiles && DOTFILES_SKIP_DEPS=1 DOTFILES_NO_SUDO=1 ./dotfiles --yes apply $modules" \
-    || warn "dotfiles apply reported a problem; run it manually in the guest"
+  if ! run_guest_shell "$USER_NAME" \
+    "cd ~/dotfiles && DOTFILES_SKIP_DEPS=1 DOTFILES_NO_SUDO=1 ./dotfiles --yes apply $modules"; then
+    warn "dotfiles apply reported a problem; run it manually in the guest"
+    DOTFILES_POST_STATUS=failed
+  fi
 
   if (( ! DRY_RUN )); then
     commit=$(run_guest_shell "$USER_NAME" \
@@ -480,7 +537,11 @@ phase_dotfiles() {
     fi
   fi
 
-  ok "dotfiles phase finished"
+  if [[ $DOTFILES_POST_STATUS == failed ]]; then
+    warn "optional dotfiles step finished with problems"
+  else
+    ok "optional dotfiles step finished"
+  fi
 }
 
 phase_launcher() {
@@ -580,16 +641,6 @@ phase_verify() {
   else
     warn "brazo-packages or brazo-settings is missing"
     failures=$((failures + 1))
-  fi
-
-  if (( WITH_DOTFILES )); then
-    if run_guest_shell "$USER_NAME" \
-      'test -r "$HOME/dotfiles/dotfiles" && (cd "$HOME/dotfiles" && ./dotfiles status >/dev/null)'; then
-      ok "dotfiles manifest is readable"
-    else
-      warn "dotfiles are incomplete; in the guest run: cd ~/dotfiles && ./dotfiles status"
-      failures=$((failures + 1))
-    fi
   fi
 
   if (( failures )); then

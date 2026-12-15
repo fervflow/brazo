@@ -55,8 +55,8 @@ confirms. `--no-tui`, `--yes` and a non-TTY stdin bypass it entirely.
 
 Required checks run before the wizard. Soft checks (page size, free space,
 Widget, KGSL, proot-distro, phantom, dotfiles) populate the environment and
-review screens. After confirmation, eight numbered phases run with live status
-and timings:
+review screens. After confirmation, seven numbered core phases run with live
+status and timings:
 
 1. **Termux** — `x11-repo`, `termux-x11-nightly`, `proot-distro`, `pulseaudio`,
    basic tools.
@@ -65,18 +65,22 @@ and timings:
 3. **distro** — Debian `debian:trixie`, or the Arch Linux ARM aarch64 tarball.
 4. **guest** — copy payload, run `setup.sh` as root: packages, user, X11,
    Awesome, themes.
-5. **dotfiles** — clone `fervflow/dotfiles` when `~/dotfiles` is missing, or
-   reuse it; optional clean `git pull --ff-only`; run the layered installer with
-   `DOTFILES_SKIP_DEPS=1 DOTFILES_NO_SUDO=1`.
-6. **toolchain** — run `toolchain.sh` as the user: mise, Node/Python/pnpm,
+5. **toolchain** — run `toolchain.sh` as the user: mise, Node/Python/pnpm,
    Playwright Chromium, opencode.
-7. **launcher** — write Termux config, shortcuts (session, package menu, settings)
+6. **launcher** — write Termux config, shortcuts (session, package menu, settings)
    and Termux:X11 preferences.
-8. **verify** — check commands, Awesome syntax, `brazo-theme`, menus and the
-   dotfiles manifest.
+7. **verify** — check commands, Awesome syntax, `brazo-theme` and the menus.
 
-`run_phase` prints `[n/8]` headers, elapsed time and per-phase warning counts.
-The full transcript is tee'd to `~/.local/state/brazo/logs/install-<time>.log`.
+Dotfiles is not a core phase and is **off by default**. After `Verify`, brazo
+reports the platform as installed. If `--with-dotfiles` was selected (or the
+wizard checkbox), a separate `Optional post-install: dotfiles` step then clones
+or reuses `~/dotfiles` and applies the user layer. `--dotfiles-only` runs that
+step alone against an existing container. A failed post-step leaves brazo
+installed and reports “needs attention”; `Verify` does not check dotfiles.
+
+`run_phase` prints `[n/7]` headers, elapsed time and per-phase warning counts.
+The post-install step has its own header and is not counted in `[n/7]`. The
+full transcript is tee'd to `~/.local/state/brazo/logs/install-<time>.log`.
 
 ## Idempotency
 

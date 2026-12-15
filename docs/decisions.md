@@ -336,6 +336,22 @@ platform and the user-layer toggle.
 apps are never profile defaults. An installer checklist would blur that and make
 the first boot heavier.
 
+### Dotfiles is an optional post-install step, off by default
+
+**Decision:** The core install is seven platform phases; dotfiles is never one of
+them and is off by default. `--with-dotfiles` (or the wizard checkbox) runs it
+after `Verify` with its own `Optional post-install: dotfiles` header.
+`--dotfiles-only` runs just that step later against an existing container. A
+failed dotfiles step leaves brazo installed and reports the user layer “needs
+attention”. The `toolchain` phase installs mise and the global runtimes; when
+dotfiles runs later, its `mise` module detects the existing binary and records
+it.
+
+**Why:** dotfiles is a separate user layer, not part of brazo’s platform claim.
+Running it in the middle coupled brazo’s toolchain phase to dotfiles and tied
+platform verification to user configuration. Default-off keeps brazo’s promise
+platform-only; the post-install step remains convenient when wanted.
+
 ### Dotfiles are cloned or reused, never vendored or deleted
 
 **Decision:** brazo clones `fervflow/dotfiles` into `~/dotfiles` when missing and
@@ -363,10 +379,11 @@ palette fragments. WezTerm/Ghostty stay unthemed/manual until an adapter exists.
 
 ## Testing and operations
 
-- The non-device suite (currently 197 tests) covers argument parsing, the
-  `dev` alias, non-TTY wizard bypass, theme generation (including conditional
-  Alacritty fragments), the catalog shape, Awesome patching idempotence,
-  shell/Python syntax and the package-menu decisions. It uses temporary
+- The non-device suite (currently 209 tests) covers argument parsing, the
+  `dev` alias, non-TTY wizard bypass, dotfiles default-off/post-install
+  placement, `--with-dotfiles`, `--dotfiles-only`, theme generation (including
+  conditional Alacritty fragments), the catalog shape, Awesome patching
+  idempotence, shell/Python syntax and the package-menu decisions. It uses temporary
   directories and always passes `--no-tui` for install runs.
 - Device tests are still required for GPU, browser and Electron behavior; those
   are the checks documented above.
