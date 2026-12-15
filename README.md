@@ -20,8 +20,9 @@ device-specific.
 > the tablet (2026-12-15).** The default install completed in 16m 52s with 0
 > warnings. KGSL (`Adreno 810`, Mesa 27), Awesome, Kitty/Xfce4, VS Code 1.151,
 > Chromium 156, Playwright Chromium headless and optional dotfiles were
-> smoke-tested. Still pending: a clean idle-device performance A/B, a fresh Arch
-> install, and the remaining catalog apps.
+> smoke-tested. The tunables A/B was run in the real Termux app but the tablet
+> was not idle; a clean idle-device baseline, a fresh Arch install and the
+> remaining catalog apps are still pending.
 
 ---
 
@@ -501,10 +502,11 @@ The TUI itself is exercised manually on a TTY; automated tests always pass
 
 ## Known limits
 
-- Debian testing install, KGSL overlay, optional apps and dotfiles have been
-  smoke-tested on the tablet (2026-12-15). Still pending: a fresh Arch install,
-  clean idle-device performance measurements and broader catalog coverage. Use
-  `--tui-backend plain` if a gum version renders badly.
+- Debian testing install, KGSL overlay, optional apps, dotfiles and the
+  tunables A/B have been tested on the tablet (2026-12-15; the A/B tablet was
+  not idle). Still pending: a fresh Arch install, a clean idle baseline and
+  broader catalog coverage. Use `--tui-backend plain` if a gum version renders
+  badly.
 - No systemd inside the guest; do not install services that require it.
 - 16 KB-page kernels are detected but not supported by every tool; check
   `getconf PAGESIZE`. The llama.cpp expert pager, for example, needs 4 KB.

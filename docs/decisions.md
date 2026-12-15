@@ -8,8 +8,9 @@ a setup guide; the commands live in [README.md](../README.md),
 Last validated on the Redmi Pad 2 Pro (Adreno 810, Android 16, proot-distro)
 on 2026-12-15: Debian testing install through the interactive wizard
 (16m52s, 0 warnings), Debian testing + KGSL session, VS Code 1.151 and
-Chromium 156 in-session, Playwright Chromium headless, and optional dotfiles.
-A clean idle-device performance A/B and a fresh Arch install were not run.
+Chromium 156 in-session, Playwright Chromium headless, optional dotfiles,
+and a 12-round tunables A/B in the real Termux app under residual background
+load. A clean idle-device baseline and a fresh Arch install were not run.
 
 ---
 
@@ -71,12 +72,16 @@ to skip it; `glibc.malloc.top_pad` also cuts traced `brk` calls.
 
 **Consequence:** These defaults reduce trap overhead only. They do not remove
 proot's path/exec translation; native-userland work remains out of scope here.
-On the 2026-12-15 clean run the desktop inherited the tunables and `brazo-doctor`
-passed, but the tablet was under memory/background load and the A/B was noisy:
-five paired runs showed lower median `pthread create+join` with the tunables
-(805 µs vs 948 µs) and no clear difference in `stat`, `open` or `fork+exec`;
-file operations were within noise. Keep them as low-risk defaults and repeat
-the comparison on an idle device. Export a different `GLIBC_TUNABLES` in
+The 2026-12-15 A/B ran inside the real Termux app (12 alternating rounds,
+`MALLOC_ARENA_MAX=2`) but the tablet still had residual system load (~5 load
+average, ~7.3 GB RAM used; not idle). Median `malloc`/`brk` for 1M × 64 B:
+**90.4 ms with tunables vs 121.4 ms unset (~26% lower)**. Median `pthread
+create+join`: **918 µs vs 945 µs (~3% lower, noisy)**. `stat`, `open` and
+`fork+exec` showed no meaningful difference, as expected. A separate run via
+`run-as` (outside the Termux app seccomp domain) gave only ~14% lower `malloc`
+and no thread gain, so it is not a valid `rseq` measurement; use the real
+Termux app for this A/B. Keep the defaults as low-risk wins and repeat on an
+idle tablet for absolute baselines. Export a different `GLIBC_TUNABLES` in
 `~/.config/brazo/session.env` to override them.
 
 ### Left Alt is the window-manager modifier (`Mod1`)
