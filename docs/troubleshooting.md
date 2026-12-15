@@ -130,6 +130,37 @@ grep -E 'show-icons|drun-display-format' ~/.config/rofi/config.rasi
 return. Rofi's remaining startup cost is proot process/font loading; the desktop
 cache did not make a measurable difference in testing.
 
+### Shell commands, git, npm or app startup feel slow
+
+First check the Termux `proot` version. Brazo needs `5.1.107.104` or newer;
+older builds trap frequent syscalls because `proot-distro` passes a fake `6.17.0`
+kernel release:
+
+```bash
+proot --version
+pkg upgrade
+```
+
+The installer normally upgrades `proot` itself; `--skip-termux` skips that.
+Also check that the desktop session is using the tunables:
+
+```bash
+grep GLIBC_TUNABLES ~/.config/brazo/session.env
+# or, inside the guest from a Brazo session:
+printf '%s\n' "$GLIBC_TUNABLES"
+```
+
+`start-awesome` sets `glibc.pthread.rseq=0:glibc.malloc.top_pad=16777216` unless
+`session.env` exports a different `GLIBC_TUNABLES`.
+On Debian testing it also sets `GLYCIN_DISABLE_SANDBOX=i-know-the-risks` because
+glycin's bubblewrap sandbox fails under proot and breaks GTK/Awesome icons;
+`session.env` can override it. In KGSL mode picom is disabled by default
+because picom 13 paints the root black with the testing overlay. Keep the
+container and project checkouts in Termux private storage (`~`), not on `/sdcard`; shared
+storage goes through Android FUSE and is much slower under proot. These reduce
+trap overhead only: Electron/Chromium startup and path-heavy work remain slower
+than native Linux, and KGSL only fixes rendering.
+
 ### The extra-keys bar is in the way
 
 It is hidden by default. To show or hide it:
@@ -182,9 +213,10 @@ the whole setup; it prints the two commands to run.
 
 ### old proot-distro
 
-The Arch tarball install needs `proot-distro >= 5.11`. Upgrade Termux packages,
-or use `--name archlinux`/`--name debian` with the old commands. See the Arch
-appendix.
+The default Debian testing OCI image and the Arch tarball install need
+`proot-distro >= 5.11`. Upgrade Termux packages. With an older `proot-distro`,
+use the legacy Debian 13 command (`--distro debian --name debian`) or see the
+Arch appendix for its old command.
 
 ### `Arch tarball checksum failed`
 
@@ -354,7 +386,7 @@ export UV_LINK_MODE=copy
 Use a root login for admin operations:
 
 ```bash
-proot-distro login brazo-debian --user root
+proot-distro login brazo-debian-testing --user root
 ```
 
 The installer itself runs package installation through a root login. The
@@ -375,7 +407,7 @@ export PATH="$HOME/.local/bin:$PATH"
 ## Recovery
 
 ```bash
-proot-distro backup --output ~/storage/downloads/brazo-$(date +%F).tar.gz brazo-debian
+proot-distro backup --output ~/storage/downloads/brazo-$(date +%F).tar.gz brazo-debian-testing
 ./install.sh --user yourname --recreate --yes
 ```
 

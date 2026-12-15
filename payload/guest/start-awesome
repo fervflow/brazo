@@ -12,6 +12,21 @@ if [[ -r ${HOME:-/nonexistent}/.config/brazo/session.env ]]; then
   . "$HOME/.config/brazo/session.env"
 fi
 
+# Reduce proot traps for the whole session. Android's app seccomp filter
+# blocks rseq, and proot intercepts brk; both have a per-thread or per-growth
+# cost. Export a different GLIBC_TUNABLES in session.env to override.
+if [[ -z ${GLIBC_TUNABLES:-} ]]; then
+  export GLIBC_TUNABLES="glibc.pthread.rseq=0:glibc.malloc.top_pad=16777216"
+fi
+
+# Debian testing and newer gdk-pixbuf versions load images through glycin,
+# which tries to sandbox its loader with bubblewrap. proot cannot provide the
+# namespaces it needs, so SVG/PNG icon loads fail and GTK menus flood errors.
+# Glycin supports disabling that inner sandbox; session.env may override.
+if [[ -z ${GLYCIN_DISABLE_SANDBOX:-} ]]; then
+  export GLYCIN_DISABLE_SANDBOX="i-know-the-risks"
+fi
+
 GPU_MODE="${GPU_MODE:-${BRAZO_GPU_MODE:-auto}}"
 FALLBACK="${BRAZO_GPU_FALLBACK:-1}"
 
@@ -22,7 +37,7 @@ export XDG_RUNTIME_DIR="/tmp/runtime-$(id -u)"
 mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
 
 export LANG="${LANG:-en_US.UTF-8}"
-export PATH="$HOME/.local/bin:$PATH"
+export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
 export PULSE_SERVER=tcp:127.0.0.1:4713
 export QT_QPA_PLATFORM=xcb
 export GDK_BACKEND=x11
@@ -46,7 +61,10 @@ apply_kgsl() {
   local icd=/usr/share/vulkan/icd.d/freedreno_icd.aarch64.json
   [[ -r $icd ]] && export VK_ICD_FILENAMES="$icd"
   export FD_KGSL_ENABLE_DMABUF=1
-  export BRAZO_PICOM=1
+  # picom's xrender backend paints the root black under KGSL and its glx
+  # backend exits here, so default compositing off in KGSL mode. session.env
+  # can override BRAZO_PICOM after the cause is fixed.
+  export BRAZO_PICOM="${BRAZO_PICOM:-0}"
   echo "gpu: kgsl"
 }
 

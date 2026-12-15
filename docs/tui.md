@@ -27,7 +27,8 @@ proot-distro) stop before the wizard with a styled error.
 
 ### 2. System
 
-- Distribution: Debian 13 (recommended) or Arch Linux ARM.
+- Distribution: Debian testing (recommended/default), Debian 13 (stable), or
+  Arch Linux ARM.
 - Profile: `toolchain` (mise, Node/Python/pnpm, Playwright, opencode) or `lean`.
 - Guest Linux user, not the Android/Termux user. On Termux `whoami` is an
   Android UID such as `u0_a123`, so the default is `brazo`; an existing

@@ -3,7 +3,7 @@
 #
 # Command-line parsing and resolved configuration.
 
-DISTRO=${DISTRO:-debian}
+DISTRO=${DISTRO:-debian-testing}
 NAME=${NAME:-}
 USER_NAME=${USER_NAME:-}
 PROFILE=${PROFILE:-toolchain}
@@ -45,8 +45,11 @@ With no options in a terminal, the interactive wizard opens. Flags seed the
 wizard, and `--yes` or `--no-tui` keeps the old fully scriptable path.
 
 Options:
-  --distro debian|arch      Guest distribution (default: debian)
-  --name NAME               Container name (default: brazo-debian / brazo-arch)
+  --distro debian-testing|debian|arch
+                            Guest distribution: Debian testing (default),
+                            Debian 13 stable, or Arch Linux ARM
+  --name NAME               Container name (default: brazo-debian-testing /
+                            brazo-debian / brazo-arch)
   --user NAME               Linux user inside the guest (default: guessed)
   --profile lean|toolchain  Package/tool profile (default: toolchain)
   --gpu auto|kgsl|llvmpipe  Initial GPU policy (default: auto)
@@ -89,6 +92,7 @@ switches the theme and wallpaper.
 
 Examples:
   ./install.sh
+  ./install.sh --distro debian --profile lean
   ./install.sh --distro arch --profile lean
   ./install.sh --dry-run --no-tui --user yourname
   ./install.sh --with-dotfiles --dotfiles /home/fer/Projects/dotfiles
@@ -185,7 +189,7 @@ default_guest_user() {
 }
 
 load_session_defaults() {
-  local file line key value
+  local file line key value cfg_distro="" cfg_family=""
   file="$HOME/.config/brazo/config"
   [[ -r $file ]] || return 0
 
@@ -193,13 +197,22 @@ load_session_defaults() {
     value=${value%$'\r'}
     case $key in
       BRAZO_DISTRO) if (( ! NAME_EXPLICIT )) && [[ -n $value ]]; then NAME=$value; fi ;;
-      BRAZO_DISTRO_FAMILY) if (( ! DISTRO_EXPLICIT )) && [[ -n $value ]]; then DISTRO=$value; fi ;;
+      BRAZO_DISTRO_ID) [[ -n $value ]] && cfg_distro=$value ;;
+      BRAZO_DISTRO_FAMILY) [[ -n $value ]] && cfg_family=$value ;;
       BRAZO_GPU_MODE) if (( ! GPU_EXPLICIT )) && [[ -n $value ]]; then GPU_MODE=$value; fi ;;
       BRAZO_RESOLUTION) if (( ! RESOLUTION_EXPLICIT )) && [[ -n $value ]]; then RESOLUTION=$value; fi ;;
       BRAZO_DPI) if (( ! DPI_EXPLICIT )) && [[ -n $value ]]; then DPI=$value; fi ;;
       BRAZO_THEME) if (( ! THEME_EXPLICIT )) && [[ -n $value ]]; then THEME=$value; fi ;;
     esac
   done < "$file"
+  if (( ! DISTRO_EXPLICIT )); then
+    if [[ -n $cfg_distro ]]; then
+      DISTRO=$cfg_distro
+    elif [[ -n $cfg_family ]]; then
+      # Older configs stored the distro id in BRAZO_DISTRO_FAMILY.
+      DISTRO=$cfg_family
+    fi
+  fi
 }
 
 load_answers() {
@@ -238,8 +251,18 @@ resolve_defaults() {
   fi
 }
 
+distro_family() {
+  case ${1:-$DISTRO} in
+    arch) printf 'arch' ;;
+    *) printf 'debian' ;;
+  esac
+}
+
 validate_config() {
-  case $DISTRO in debian|arch) ;; *) die "unsupported distro: $DISTRO (use debian or arch)" ;; esac
+  case $DISTRO in
+    debian-testing|debian|arch) ;;
+    *) die "unsupported distro: $DISTRO (use debian-testing, debian or arch)" ;;
+  esac
   [[ -n $USER_NAME ]] || die "choose a Linux user: --user NAME"
   [[ $USER_NAME != root ]] || die "do not use root as the guest desktop user"
   [[ $USER_NAME =~ ^[a-z_][a-z0-9_-]*$ ]] || die "invalid Linux user name: $USER_NAME"

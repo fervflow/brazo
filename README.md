@@ -3,7 +3,7 @@
 **A lean Linux development desktop for unrooted Android tablets.**
 
 `brazo` installs and configures Termux + Termux:X11 + proot + AwesomeWM, with a
-Debian 13 or Arch Linux ARM guest, an automatic llvmpipe/KGSL GPU policy, your
+Debian testing (default), Debian 13 stable or Arch Linux ARM guest, an automatic llvmpipe/KGSL GPU policy, your
 dotfiles, and an optional Omarchy-inspired theme pack.
 
 **Boundary:** brazo owns the platform — Android, Termux, proot, X11, the desktop
@@ -16,11 +16,12 @@ It is the automated implementation of
 (Snapdragon 7s Gen 4, Adreno 810, 8 GB, Android 16), but the code is not
 device-specific.
 
-> Status: **device connected over adb; first install pending.** The wizard
-> (gum + plain), installer plan, shell syntax, theme generator, Awesome patcher
-> and non-device tests are exercised locally. The first real install should
-> still be treated as a test run. Use **Dry run**, keep a `proot-distro backup`,
-> and expect to adjust a package name or two.
+> Status: **clean Debian testing install via the interactive wizard validated on
+> the tablet (2026-12-15).** The default install completed in 16m 52s with 0
+> warnings. KGSL (`Adreno 810`, Mesa 27), Awesome, Kitty/Xfce4, VS Code 1.151,
+> Chromium 156, Playwright Chromium headless and optional dotfiles were
+> smoke-tested. Still pending: a clean idle-device performance A/B, a fresh Arch
+> install, and the remaining catalog apps.
 
 ---
 
@@ -73,7 +74,7 @@ when the optional post-install dotfiles step is enabled, and writes state under
 |---|---|
 | Termux packages | `x11-repo`, `termux-x11-nightly`, `proot-distro`, `pulseaudio`, git/curl tools |
 | Android | phantom-process global setting and `WRITE_SECURE_SETTINGS` via adb (when available) |
-| Guest | Debian 13 `debian:trixie`, or Arch Linux ARM from the official tarball |
+| Guest | Debian testing `debian:testing` (default), Debian 13 `debian:trixie`, or Arch Linux ARM from the official tarball |
 | User | guessed/editable in the wizard (`--user` for automation); sudoers entry for guest admin |
 | X11 | AwesomeWM, picom, rofi, Kitty, xfce4-terminal, fonts, Nerd Font |
 | GPU | `auto` → KGSL if a preflight passes, else llvmpipe; one retry in software |
@@ -100,8 +101,10 @@ external installers; the rest are repository packages. See
 ## Options
 
 ```text
---distro debian|arch      Guest distribution (default: debian)
---name NAME               Container name (default: brazo-debian / brazo-arch)
+--distro debian-testing|debian|arch
+                          Guest distribution (default: debian-testing)
+--name NAME               Container name (default: brazo-debian-testing /
+                          brazo-debian / brazo-arch)
 --user NAME               Guest Linux user (default: guessed, editable)
 --profile lean|toolchain  Package/tool profile (default: toolchain)
 --gpu auto|kgsl|llvmpipe  Initial GPU policy (default: auto)
@@ -137,7 +140,8 @@ Examples:
 
 ```bash
 ./install.sh
-./install.sh --distro arch --profile lean
+./install.sh --distro debian --profile lean   # Debian 13 stable
+./install.sh --distro arch --profile lean     # Arch Linux ARM
 ./install.sh --dry-run
 ./install.sh --with-dotfiles
 ./install.sh --dotfiles-only
@@ -256,6 +260,32 @@ termux-x11-preference "displayResolutionExact:1600x1024"
 # then Brazo-Stop, then Brazo
 ```
 
+## Session performance defaults
+
+- The installer upgrades `proot` to at least `5.1.107.104`. Older builds trap
+  hot syscalls (`futex`, `epoll_pwait`, `fcntl`, `socket`, …) because
+  `proot-distro` passes a fake `6.17.0` kernel release while the tablet kernel is
+  older. Preflight warns if it finds an old version; `--skip-termux` skips the
+  automatic upgrade.
+- `start-awesome` exports
+  `GLIBC_TUNABLES=glibc.pthread.rseq=0:glibc.malloc.top_pad=16777216` by default.
+  This avoids a blocked-`rseq` trap per thread and reduces traced heap-growth
+  calls. It applies to the desktop session and everything launched from it.
+  Export a different value in `~/.config/brazo/session.env` to override it.
+- On Debian testing (default), `start-awesome` also exports
+  `GLYCIN_DISABLE_SANDBOX=i-know-the-risks`. Debian testing's gdk-pixbuf loads
+  images through glycin; its bubblewrap sandbox fails under proot and breaks
+  Awesome icons/menus. Override in `session.env` if testing a fix.
+- In KGSL mode picom is off by default because picom 13's xrender backend
+  paints the root black on the testing overlay. Set `BRAZO_PICOM=1` in
+  `session.env` only if you have verified compositing works.
+- Keep the rootfs and projects in Termux private storage (`~`), not on
+  `/sdcard`: shared storage goes through Android FUSE and makes proot file work
+  much slower.
+- Rofi icons stay off and the KGSL overlay handles rendering. These defaults
+  reduce overhead but do not make proot free; Electron/Chromium startup and
+  path-heavy workloads remain slower than native Linux.
+
 ---
 
 ## Optional apps and settings
@@ -320,7 +350,7 @@ menus without starting the graphical session.
   launch cost under proot (about 3.5 s with icons versus 1.2 s without); entries
   show their desktop **Comment** instead.
 - Kitty is installed through a wrapper. In llvmpipe sessions it selects Mesa **softpipe**; Kitty dies with `SIGILL` on llvmpipe under proot. KGSL uses the normal GPU path.
-- Helium runs through a `/usr/local/bin/helium` wrapper that adds the proot-safe Chromium flags; its desktop entry points at that wrapper. Without it, rofi starts the packaged binary and the sandbox failure looks like a silent browser crash.
+- Chromium and Helium run through proot wrappers that add the sandbox flags; their user desktop entries point at the wrappers. Without this, rofi starts the packaged binaries and the sandbox failure looks like a silent browser crash.
 - **Brazo Settings** is in rofi, so the theme/wallpaper menu no longer needs a manually opened terminal.
 - The Termux:X11 extra-keys bar is hidden by default (`showAdditionalKbd:false`).
   Use `termux-x11-preference showAdditionalKbd:true` to bring it back, or the
@@ -464,17 +494,17 @@ The TUI itself is exercised manually on a TTY; automated tests always pass
   choices. Delete that file to reset the wizard defaults.
 - Back up before big changes:
   ```bash
-  proot-distro backup --output ~/storage/downloads/brazo-$(date +%F).tar.gz brazo-debian
+  proot-distro backup --output ~/storage/downloads/brazo-$(date +%F).tar.gz brazo-debian-testing
   ```
 
 ---
 
 ## Known limits
 
-- Device is connected over adb; the first install and real package checks are the next step.
-- The wizard is exercised locally with gum and the plain backend; the first
-  on-tablet TUI run is still pending. Use `--tui-backend plain` if a gum version
-  renders badly.
+- Debian testing install, KGSL overlay, optional apps and dotfiles have been
+  smoke-tested on the tablet (2026-12-15). Still pending: a fresh Arch install,
+  clean idle-device performance measurements and broader catalog coverage. Use
+  `--tui-backend plain` if a gum version renders badly.
 - No systemd inside the guest; do not install services that require it.
 - 16 KB-page kernels are detected but not supported by every tool; check
   `getconf PAGESIZE`. The llama.cpp expert pager, for example, needs 4 KB.

@@ -44,7 +44,8 @@ done < <(find "$ROOT" -path "$ROOT/.git" -prune -o -type f \
   \( -name '*.sh' -o -name 'brazo' -o -name 'brazo-safe' -o -name 'brazo-stop' \
      -o -name 'start-awesome' -o -name 'brazo-theme' -o -name 'brazo-doctor' \
      -o -name 'brazo-settings' -o -name 'brazo-packages' -o -name 'code-wrapper' \
-     -o -name 'kitty-wrapper' -o -name 'helium-wrapper' -o -name 'brazo-mesa' \
+     -o -name 'chromium-wrapper' -o -name 'kitty-wrapper' -o -name 'helium-wrapper' \
+     -o -name 'brazo-mesa' \
      -o -name 'autostart.sh' -o -name 'setup-*' -o -name 'toolchain.sh' \) -print0)
 
 # --- python syntax ----------------------------------------------------------
@@ -170,8 +171,8 @@ settings_home="$TMP/settings-home"
 fakebin="$TMP/fakebin"
 mkdir -p "$settings_home" "$fakebin"
 cat > "$fakebin/brazo-theme" <<'EOF'
-#!/bin/bash
-if [[ ${1:-} == --current ]]; then
+#!/bin/sh
+if [ "${1:-}" = --current ]; then
   echo catppuccin
   exit 0
 fi
@@ -191,8 +192,8 @@ check "brazo-settings --wallpaper writes the pointer" grep -qx "$settings_wall" 
 check "brazo-settings --wallpaper pins the choice" test -f "$settings_home/.config/brazo/wallpaper-pin"
 
 cat > "$fakebin/fzf" <<'EOF'
-#!/bin/bash
-if [[ ! -e $FZF_STATE ]]; then
+#!/bin/sh
+if [ ! -e "$FZF_STATE" ]; then
   printf 'Wallpaper\n'
   : > "$FZF_STATE"
 else
@@ -228,6 +229,22 @@ check "Windows key is filtered" grep -q 'filterOutWinkey:true' "$ROOT/lib/phases
 check_not "Termux:X11 preferences no longer use key=value" grep -q 'displayResolutionMode=' "$ROOT/lib/phases.sh"
 check "guest user gets a primary group" grep -q 'groupadd "$BRAZO_USER"' "$ROOT/payload/guest/setup-debian.sh"
 check "proot-distro version comes from help" grep -q 'proot-distro help' "$ROOT/lib/detect.sh"
+check "proot version comes from --version" grep -q 'proot --version' "$ROOT/lib/detect.sh"
+check "current proot version is accepted" bash -c \
+  "source '$ROOT/lib/common.sh'; source '$ROOT/lib/detect.sh'; BRAZO_PROOT_VERSION=5.1.107.104; proot_is_current"
+check "older proot version is rejected" bash -c \
+  "source '$ROOT/lib/common.sh'; source '$ROOT/lib/detect.sh'; BRAZO_PROOT_VERSION=5.1.107.103; ! proot_is_current"
+check "newer proot version is accepted" bash -c \
+  "source '$ROOT/lib/common.sh'; source '$ROOT/lib/detect.sh'; BRAZO_PROOT_VERSION=5.2.0; proot_is_current"
+check "preflight warns about old proot" grep -q 'older than \$BRAZO_PROOT_MIN_VERSION' "$ROOT/lib/phases.sh"
+check "Termux phase upgrades only proot" grep -q 'only-upgrade proot' "$ROOT/lib/phases.sh"
+check "session avoids blocked rseq traps" grep -q 'glibc.pthread.rseq=0' "$ROOT/payload/guest/start-awesome"
+check "session reduces traced brk growth" grep -q 'glibc.malloc.top_pad=16777216' "$ROOT/payload/guest/start-awesome"
+check "session tunables respect an existing value" grep -Fq 'if [[ -z ${GLIBC_TUNABLES:-} ]]' "$ROOT/payload/guest/start-awesome"
+check "session disables glycin's proot-incompatible sandbox" grep -q 'GLYCIN_DISABLE_SANDBOX="i-know-the-risks"' "$ROOT/payload/guest/start-awesome"
+check "KGSL mode leaves picom off by default" grep -Fq 'BRAZO_PICOM="${BRAZO_PICOM:-0}"' "$ROOT/payload/guest/start-awesome"
+check "session PATH includes mise shims" grep -q 'PATH="\$HOME/.local/bin:\$HOME/.local/share/mise/shims:\$PATH"' "$ROOT/payload/guest/start-awesome"
+check "bashrc adds mise shims" grep -q 'brazo mise shims' "$ROOT/payload/guest/setup-common.sh"
 check "payload is staged outside shared /tmp" grep -q '/opt/brazo-payload/guest/setup.sh' "$ROOT/lib/phases.sh"
 check_not "payload no longer uses the shared /tmp path" grep -q '/tmp/brazo-payload' "$ROOT/lib/phases.sh"
 check_not "dotfiles payload no longer uses shared /tmp" grep -q '/tmp/brazo-dotfiles' "$ROOT/lib/phases.sh"
@@ -244,6 +261,10 @@ check "package removal handles external apps" grep -q 'remove_external' "$ROOT/p
 check "package removal simulates dependency changes" grep -q 'parse_apt_removal' "$ROOT/payload/guest/brazo-packages"
 check "external menu rows keep an empty-field placeholder" grep -q '${pkg:--}' "$ROOT/payload/guest/brazo-packages"
 check "Helium is launched through a proot wrapper" grep -q 'no-sandbox' "$ROOT/payload/guest/helium-wrapper"
+check "Chromium is launched through a proot wrapper" grep -q -- '--no-sandbox --disable-dev-shm-usage' "$ROOT/payload/guest/chromium-wrapper"
+check "Chromium wrapper disables GPU outside KGSL" grep -q -- '--disable-gpu' "$ROOT/payload/guest/chromium-wrapper"
+check "package menu installs the Chromium wrapper" grep -q 'install_chromium_wrapper' "$ROOT/payload/guest/brazo-packages"
+check "setup installs the Chromium wrapper" grep -q 'chromium-wrapper' "$ROOT/payload/guest/setup-common.sh"
 check "Helium desktop uses the wrapper" grep -q 'Exec=/usr/local/bin/helium' "$ROOT/payload/guest/brazo-packages"
 check "VS Code shadows the packaged desktop entry" grep -q 'com.microsoft.VSCode.desktop' "$ROOT/payload/guest/brazo-packages"
 check "rofi icons are disabled for speed" grep -q 'show-icons: false' "$ROOT/payload/guest/setup-common.sh"
@@ -339,10 +360,49 @@ check "version prints" bash -c "cd '$ROOT' && ./install.sh --version | grep -qx 
 ) >"$TMP/dryrun.log" 2>&1
 check "dry-run exits successfully" test $? -eq 0
 check "dry-run prints a plan" grep -q '\[plan\]' "$TMP/dryrun.log"
+check "explicit --distro debian is Debian 13" grep -q '^distro:       debian$' "$TMP/dryrun.log"
 check "toolchain is the default profile" grep -q '^profile:      toolchain$' "$TMP/dryrun.log"
 check "catppuccin is the default theme" grep -q '^theme:        catppuccin$' "$TMP/dryrun.log"
 check "dotfiles default branch is master" grep -q '^dotfiles ref: master$' "$TMP/dryrun.log"
 check "dry-run does not write a real config" test ! -e "$HOME/.config/brazo/config"
+
+# Debian testing is the default distro and default container name.
+(
+  cd "$ROOT"
+  BRAZO_TEST_MODE=1 ./install.sh \
+    --dry-run --no-tui --user testuser \
+    --skip-termux --skip-android --no-dotfiles --no-toolchain
+) >"$TMP/default-distro.log" 2>&1
+check "default distro is Debian testing" grep -q '^distro:       debian-testing$' "$TMP/default-distro.log"
+check "default container is brazo-debian-testing" grep -q '^container:    brazo-debian-testing$' "$TMP/default-distro.log"
+(
+  cd "$ROOT"
+  BRAZO_TEST_MODE=1 ./install.sh \
+    --dry-run --no-tui --distro debian-testing --name brazo-plan-testing --user testuser \
+    --skip-termux --skip-android --no-dotfiles --no-toolchain
+) >"$TMP/plan-testing.log" 2>&1
+check "testing plan installs debian:testing" grep -q 'proot-distro install --name brazo-plan-testing debian:testing' "$TMP/plan-testing.log"
+(
+  cd "$ROOT"
+  BRAZO_TEST_MODE=1 ./install.sh \
+    --dry-run --no-tui --distro debian --name brazo-plan-stable --user testuser \
+    --skip-termux --skip-android --no-dotfiles --no-toolchain
+) >"$TMP/plan-stable.log" 2>&1
+check "stable plan installs debian:trixie" grep -q 'proot-distro install --name brazo-plan-stable debian:trixie' "$TMP/plan-stable.log"
+check "wizard offers Debian testing as recommended" grep -q 'Debian testing (recommended)' "$ROOT/lib/wizard.sh"
+check "wizard keeps Debian 13 stable" grep -q 'Debian 13 (stable)' "$ROOT/lib/wizard.sh"
+check "wizard keeps Arch Linux ARM" grep -q 'Arch Linux ARM' "$ROOT/lib/wizard.sh"
+check "guest setup accepts debian-testing" grep -q 'debian|debian-testing)' "$ROOT/payload/guest/setup.sh"
+check "Mesa overlay has a Debian testing asset" grep -q 'debian_testing_arm64' "$ROOT/payload/guest/brazo-mesa"
+
+if ( cd "$ROOT" && ./install.sh --dry-run --no-tui --distro nope --user testuser \
+      --skip-termux --skip-android --no-dotfiles --no-toolchain >/dev/null 2>&1 ); then
+  printf 'FAIL unknown distro is rejected\n' >&2
+  fail=$((fail + 1))
+else
+  printf 'ok   unknown distro is rejected\n'
+  pass=$((pass + 1))
+fi
 
 # Dotfiles is optional post-install and off by default.
 (
@@ -464,6 +524,21 @@ check "saved answers override the session config" grep -q '^answer-container|llv
 check "explicit flags survive saved answers" grep -q '^explicit|auto$' "$TMP/defaults.log"
 check "saved answers do not enable dotfiles" grep -q '^answer-container|.*|0$' "$TMP/defaults.log"
 
+# New config format records the distro id separately from its package family.
+(
+  export HOME="$TMP/newconfig-home"
+  mkdir -p "$HOME/.config/brazo"
+  printf 'BRAZO_DISTRO=brazo-debian-testing\nBRAZO_DISTRO_ID=debian-testing\nBRAZO_DISTRO_FAMILY=debian\n' \
+    > "$HOME/.config/brazo/config"
+  # shellcheck source=/dev/null
+  source "$ROOT/lib/common.sh"
+  # shellcheck source=/dev/null
+  source "$ROOT/lib/args.sh"
+  load_session_defaults
+  printf '%s|%s\n' "$NAME" "$DISTRO"
+) >"$TMP/newconfig.log" 2>&1
+check "config distro id wins over package family" grep -qx 'brazo-debian-testing|debian-testing' "$TMP/newconfig.log"
+
 # --- brazo/dotfiles boundary ------------------------------------------------
 
 mkdir -p "$TMP/local-dotfiles"
@@ -483,6 +558,26 @@ check_not "local dotfiles staging never deletes the checkout" grep -q 'rm -rf ~/
 mkdir -p "$TMP/fakebin"
 printf '#!/bin/sh\nif [ "$1" = help ]; then echo "proot-distro 5.11.0"; fi\nif [ "$1" = list ]; then echo debian; fi\nexit 0\n' > "$TMP/fakebin/proot-distro"
 chmod +x "$TMP/fakebin/proot-distro"
+
+# Preflight reports an old proot and stays quiet for a current one.
+mkdir -p "$TMP/old-proot" "$TMP/current-proot"
+printf '#!/bin/sh\necho "proot 5.1.107.103"\n' > "$TMP/old-proot/proot"
+printf '#!/bin/sh\necho "proot 5.1.107.104"\n' > "$TMP/current-proot/proot"
+chmod +x "$TMP/old-proot/proot" "$TMP/current-proot/proot"
+(
+  cd "$ROOT"
+  PATH="$TMP/old-proot:$TMP/fakebin:$PATH" BRAZO_TEST_MODE=1 ./install.sh \
+    --dry-run --no-tui --distro debian --name debian --user testuser \
+    --skip-termux --skip-android --no-dotfiles --no-toolchain
+) >"$TMP/old-proot.log" 2>&1
+check "old proot is reported in preflight" grep -q 'older than 5.1.107.104' "$TMP/old-proot.log"
+(
+  cd "$ROOT"
+  PATH="$TMP/current-proot:$TMP/fakebin:$PATH" BRAZO_TEST_MODE=1 ./install.sh \
+    --dry-run --no-tui --distro debian --name debian --user testuser \
+    --skip-termux --skip-android --no-dotfiles --no-toolchain
+) >"$TMP/current-proot.log" 2>&1
+check_not "current proot needs no preflight warning" grep -q 'older than 5.1.107.104' "$TMP/current-proot.log"
 (
   cd "$ROOT"
   PATH="$TMP/fakebin:$PATH" BRAZO_TEST_MODE=1 ./install.sh --dotfiles-only \

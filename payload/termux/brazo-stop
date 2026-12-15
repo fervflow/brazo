@@ -6,7 +6,7 @@ if [[ -r $CONFIG ]]; then
   # shellcheck disable=SC1090
   . "$CONFIG"
 fi
-BRAZO_DISTRO="${BRAZO_DISTRO:-brazo-debian}"
+BRAZO_DISTRO="${BRAZO_DISTRO:-brazo-debian-testing}"
 proot-distro kill "$BRAZO_DISTRO" 2>/dev/null || true
 pkill -f com.termux.x11.CmdEntryPoint 2>/dev/null || true
 pkill -f 'termux-x11 .*:' 2>/dev/null || true

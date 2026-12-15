@@ -56,9 +56,12 @@ cp -a "$BRAZO_PAYLOAD/themes/." "$BRAZO_THEME_ROOT/"
 install -m 0644 "$BRAZO_PAYLOAD/guest/packages.tsv" /usr/local/share/brazo/packages.tsv
 install -m 0644 "$BRAZO_PAYLOAD/guest/code-wrapper" /usr/local/share/brazo/code-wrapper
 install -m 0755 "$BRAZO_PAYLOAD/guest/helium-wrapper" /usr/local/share/brazo/helium-wrapper
+install -m 0755 "$BRAZO_PAYLOAD/guest/chromium-wrapper" /usr/local/share/brazo/chromium-wrapper
+install -m 0755 "$BRAZO_PAYLOAD/guest/chromium-wrapper" /usr/local/bin/chromium
 
 install -m 0755 "$BRAZO_PAYLOAD/guest/kitty-wrapper" "$BRAZO_BIN/kitty"
 install -m 0755 "$BRAZO_PAYLOAD/guest/kitty-wrapper" /usr/local/bin/kitty
+install -m 0755 "$BRAZO_PAYLOAD/guest/chromium-wrapper" "$BRAZO_BIN/chromium"
 install -m 0755 "$BRAZO_PAYLOAD/guest/start-awesome" "$BRAZO_BIN/start-awesome"
 install -m 0755 "$BRAZO_PAYLOAD/guest/brazo-theme" "$BRAZO_BIN/brazo-theme"
 install -m 0755 "$BRAZO_PAYLOAD/guest/brazo-theme" /usr/local/bin/brazo-theme
@@ -138,6 +141,24 @@ EOF
     "$BRAZO_HOME/.local/share/applications/com.microsoft.VSCode.UrlHandler.desktop"
 fi
 
+if [[ -x /usr/bin/chromium ]]; then
+  cat > "$BRAZO_HOME/.local/share/applications/chromium.desktop" <<EOF
+[Desktop Entry]
+Version=1.0
+Name=Chromium Web Browser
+GenericName=Web Browser
+Comment=Access the Internet
+Exec=$BRAZO_BIN/chromium %U
+Icon=chromium
+Terminal=false
+Type=Application
+Categories=Network;WebBrowser;
+StartupNotify=true
+StartupWMClass=chromium
+EOF
+  chown "$BRAZO_USER:$BRAZO_USER" "$BRAZO_HOME/.local/share/applications/chromium.desktop"
+fi
+
 if [[ ! -f $BRAZO_CONFIG/awesome/rc.lua ]]; then
   if [[ -f /etc/xdg/awesome/rc.lua ]]; then
     install -m 0644 /etc/xdg/awesome/rc.lua "$BRAZO_CONFIG/awesome/rc.lua"
@@ -206,6 +227,18 @@ case ":$PATH:" in
   *) export PATH="$HOME/.local/bin:$PATH" ;;
 esac
 # <<< brazo path <<<
+EOF
+fi
+
+if ! grep -Fq '# >>> brazo mise shims >>>' "$BRAZO_HOME/.bashrc" 2>/dev/null; then
+  cat >> "$BRAZO_HOME/.bashrc" <<'EOF'
+
+# >>> brazo mise shims >>>
+case ":$PATH:" in
+  *":$HOME/.local/share/mise/shims:"*) ;;
+  *) export PATH="$HOME/.local/share/mise/shims:$PATH" ;;
+esac
+# <<< brazo mise shims <<<
 EOF
 fi
 

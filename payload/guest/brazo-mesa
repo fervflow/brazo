@@ -71,10 +71,16 @@ choose_asset() {
           SHA="7960b81c0d5ffdc444189987619f90a864573ff713a89ae25f9682b133ac9951"
           ;;
         *)
-          if [[ ${VERSION_ID:-} == 13 ]]; then
-            ASSET="mesa-for-android-container_${MESA_VERSION}_debian_trixie_arm64.tar.gz"
-            SHA="138fe238957512eeeffaff09035190462cf23cc65f6185bd50b0a5005dac9370"
-          fi
+          case ${VERSION_ID:-} in
+            13)
+              ASSET="mesa-for-android-container_${MESA_VERSION}_debian_trixie_arm64.tar.gz"
+              SHA="138fe238957512eeeffaff09035190462cf23cc65f6185bd50b0a5005dac9370"
+              ;;
+            14)
+              ASSET="mesa-for-android-container_${MESA_VERSION}_debian_testing_arm64.tar.gz"
+              SHA="7960b81c0d5ffdc444189987619f90a864573ff713a89ae25f9682b133ac9951"
+              ;;
+          esac
           ;;
       esac
       ;;

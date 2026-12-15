@@ -1,5 +1,5 @@
 #!/bin/bash
-# Debian 13 guest package setup. Sourced by setup.sh as root.
+# Debian 13 stable / Debian testing guest package setup. Sourced by setup.sh as root.
 
 export DEBIAN_FRONTEND=noninteractive
 

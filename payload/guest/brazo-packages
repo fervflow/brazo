@@ -392,6 +392,13 @@ known_brazo_files() {
         printf '%s\n' "/home/$BRAZO_USER/.local/share/applications/helium.desktop"
       fi
       ;;
+    chromium)
+      printf '%s\n' /usr/local/bin/chromium
+      if [[ -n ${BRAZO_USER:-} ]]; then
+        printf '%s\n' "/home/$BRAZO_USER/.local/bin/chromium"
+        printf '%s\n' "/home/$BRAZO_USER/.local/share/applications/chromium.desktop"
+      fi
+      ;;
     opencode)
       if [[ -n ${BRAZO_USER:-} ]]; then
         printf '%s\n' "/home/$BRAZO_USER/.opencode"
@@ -415,6 +422,11 @@ user_data_paths() {
       [[ -n ${BRAZO_USER:-} ]] || return 0
       printf '%s\n' "/home/$BRAZO_USER/.config/net.imput.helium"
       printf '%s\n' "/home/$BRAZO_USER/.cache/net.imput.helium"
+      ;;
+    chromium)
+      [[ -n ${BRAZO_USER:-} ]] || return 0
+      printf '%s\n' "/home/$BRAZO_USER/.config/chromium"
+      printf '%s\n' "/home/$BRAZO_USER/.cache/chromium"
       ;;
     opencode)
       [[ -n ${BRAZO_USER:-} ]] || return 0
@@ -494,6 +506,43 @@ EOF
   record_brazo_file vscode "$home/.local/bin/code"
   record_brazo_file vscode "$home/.local/share/applications/com.microsoft.VSCode.desktop"
   record_brazo_file vscode "$home/.local/share/applications/com.microsoft.VSCode.UrlHandler.desktop"
+}
+
+install_chromium_wrapper() {
+  local user="${BRAZO_USER:-}" home wrapper=/usr/local/share/brazo/chromium-wrapper
+  [[ -x /usr/bin/chromium ]] || return 0
+  if [[ ! -r $wrapper ]]; then
+    echo "brazo-packages: missing $wrapper; cannot create the Chromium wrapper" >&2
+    return 1
+  fi
+  install -m 0755 "$wrapper" /usr/local/bin/chromium
+  record_brazo_file chromium /usr/local/bin/chromium
+  if [[ -z $user ]]; then
+    echo "brazo-packages: Chromium is installed; set BRAZO_USER to create the user wrapper" >&2
+    return 0
+  fi
+  home="/home/$user"
+  install -d -o "$user" -g "$user" "$home/.local/bin" "$home/.local/share/applications"
+  install -m 0755 "$wrapper" "$home/.local/bin/chromium"
+  cat > "$home/.local/share/applications/chromium.desktop" <<EOF
+[Desktop Entry]
+Version=1.0
+Name=Chromium Web Browser
+GenericName=Web Browser
+Comment=Access the Internet
+Exec=$home/.local/bin/chromium %U
+Icon=chromium
+Terminal=false
+Type=Application
+Categories=Network;WebBrowser;
+StartupNotify=true
+StartupWMClass=chromium
+EOF
+  chown "$user:$user" \
+    "$home/.local/bin/chromium" \
+    "$home/.local/share/applications/chromium.desktop"
+  record_brazo_file chromium "$home/.local/bin/chromium"
+  record_brazo_file chromium "$home/.local/share/applications/chromium.desktop"
 }
 
 install_helium() {
@@ -686,6 +735,9 @@ confirm_and_install() {
     install_external "$id"
   done
   invalidate_installed_packages
+  if [[ " ${installed_ids[*]} " == *" chromium "* ]]; then
+    install_chromium_wrapper || true
+  fi
 
   echo
   echo "brazo-packages: installation finished"

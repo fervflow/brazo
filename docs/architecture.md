@@ -19,7 +19,7 @@ Termux (Android)
     logs/install-*.log           full install transcript
     backups/                     replaced files and container backups
   ~/.shortcuts/Brazo*            Termux:Widget launchers
-  proot-distro container         Debian or Arch Linux ARM
+  proot-distro container         Debian testing (default), Debian 13, or Arch Linux ARM
     /opt/brazo-payload/          copied installer payload (survives --shared-tmp)
     /usr/local/bin/
       brazo-theme                palette switcher
@@ -62,7 +62,8 @@ status and timings:
    basic tools.
 2. **Android** — global phantom setting and `WRITE_SECURE_SETTINGS` via adb,
    when a device is authorized.
-3. **distro** — Debian `debian:trixie`, or the Arch Linux ARM aarch64 tarball.
+3. **distro** — Debian testing `debian:testing` (default), Debian 13
+   `debian:trixie`, or the Arch Linux ARM aarch64 tarball.
 4. **guest** — copy payload, run `setup.sh` as root: packages, user, X11,
    Awesome, themes.
 5. **toolchain** — run `toolchain.sh` as the user: mise, Node/Python/pnpm,

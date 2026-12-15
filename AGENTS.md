@@ -10,6 +10,10 @@ reasons; several choices look odd in isolation and will regress if rewritten as
 - `lean` and `toolchain` are the only profiles. Editors, browsers, media players and
   document/image viewers stay out of profile defaults; they live in the catalog.
   `dev`/`--no-dev` are deprecated aliases only.
+- Debian testing is the default guest (`debian:testing`, container
+  `brazo-debian-testing`). Debian 13 (`debian:trixie`, `brazo-debian`) and Arch
+  Linux ARM (`brazo-arch`) remain explicit options. Preserve old session configs
+  through `BRAZO_DISTRO_ID` with `BRAZO_DISTRO_FAMILY` as fallback.
 - `./install.sh` on a TTY opens the wizard. Non-TTY, `--yes` and `--no-tui` must
   bypass it. Flags seed the wizard; they never require the user to remember them.
 - The wizard never preselects destructive choices: recreate, force, dry run and
@@ -55,7 +59,7 @@ reasons; several choices look odd in isolation and will regress if rewritten as
 
 ## Before committing
 
-- Run `./tests/run.sh`; it must pass (currently 209 checks).
+- Run `./tests/run.sh`; it must pass (currently 241 checks).
 - Run `bash -n` is part of the suite; Python files are `py_compile`d.
 - Automated install tests must pass `--no-tui`; TUI behavior is verified manually
   in a TTY and on the tablet.

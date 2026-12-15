@@ -21,7 +21,7 @@ if [[ ! -d $BRAZO_PAYLOAD/guest || ! -d $BRAZO_PAYLOAD/themes ]]; then
 fi
 
 case $BRAZO_DISTRO in
-  debian) # shellcheck source=setup-debian.sh
+  debian|debian-testing) # shellcheck source=setup-debian.sh
     source "$BRAZO_PAYLOAD/guest/setup-debian.sh" ;;
   arch) # shellcheck source=setup-arch.sh
     source "$BRAZO_PAYLOAD/guest/setup-arch.sh" ;;

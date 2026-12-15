@@ -5,8 +5,11 @@ measured, and what a future maintainer should know before changing it. It is not
 a setup guide; the commands live in [README.md](../README.md),
 [docs/apps.md](apps.md) and [docs/troubleshooting.md](troubleshooting.md).
 
-Last validated on the Redmi Pad 2 Pro (Adreno 810, Android 16, Debian 13
-trixie, proot-distro) on 2026-12-14.
+Last validated on the Redmi Pad 2 Pro (Adreno 810, Android 16, proot-distro)
+on 2026-12-15: Debian testing install through the interactive wizard
+(16m52s, 0 warnings), Debian testing + KGSL session, VS Code 1.151 and
+Chromium 156 in-session, Playwright Chromium headless, and optional dotfiles.
+A clean idle-device performance A/B and a fresh Arch install were not run.
 
 ---
 
@@ -24,6 +27,57 @@ project needs. Termux already provides a normal Android app sandbox.
 **Consequences:** proot translates syscalls in userspace. That is usable but
 adds noticeable overhead to process startup and to applications that touch many
 files. It is not a security boundary; see [docs/aur-and-root.md](aur-and-root.md).
+
+### Debian testing is the default guest; Debian 13 and Arch stay explicit options
+
+**Decision:** Fresh installs default to `--distro debian-testing`
+(`debian:testing`, container `brazo-debian-testing`). `--distro debian` keeps
+Debian 13 stable (`debian:trixie`) and `--distro arch` keeps Arch Linux ARM.
+The wizard offers all three, with Debian testing first. The session config
+stores `BRAZO_DISTRO_ID` and `BRAZO_DISTRO_FAMILY`; old configs that only have
+`BRAZO_DISTRO_FAMILY` still load as their old selection.
+
+**Why:** Debian 13's stable base has old toolchains and desktop libraries
+(Node 20, Neovim 0.10, Mesa 25, fzf 0.60). Debian testing keeps apt and the
+Debian family while delivering newer glibc/Mesa/GCC/Python/Node packages.
+The KGSL overlay already has a `debian_testing` asset, and the apt package
+catalog code is shared with stable.
+
+**Consequence:** Testing is a semi-rolling development branch, not a supported
+stable release: it freezes before the next Debian release and does not receive
+the stable security team's full coverage. Current testing moves gdk-pixbuf to
+glycin/bubblewrap; under current proot the loader's `bwrap --unshare-all`
+fails and Awesome/GTK image loads error out. `start-awesome` therefore exports
+`GLYCIN_DISABLE_SANDBOX=i-know-the-risks` by default (`session.env` can
+override). Verified on the 2026-12-15 testing install: without it Awesome logged
+`Failed to load ...submenu.png`; with it the warning is harmless and icons work.
+Keep stable and Arch as fallbacks when testing regresses.
+
+### Termux proot stays current and the session sets glibc tunables
+
+**Decision:** The Termux phase upgrades only `proot`; preflight warns below
+`5.1.107.104`. `start-awesome` exports
+`GLIBC_TUNABLES=glibc.pthread.rseq=0:glibc.malloc.top_pad=16777216` unless
+`session.env` already sets `GLIBC_TUNABLES`.
+
+**Why:** `proot-distro` 5.11 passes a fake
+`--kernel-release=6.17.0-PRoot-Distro`. Termux proot builds before
+`5.1.107.104` (2026-12-02) trapped hot syscalls such as `futex`,
+`epoll_pwait`, `fcntl` and `socket` when that fake release was newer than the
+real kernel (6.1.157 on the reference tablet). Upstream commit `fcef73ee`
+(2026-11-23) fixed the over-filtering. Independently, Android's app seccomp
+policy blocks `rseq`, so every thread pays a `SIGSYS` stop unless glibc is told
+to skip it; `glibc.malloc.top_pad` also cuts traced `brk` calls.
+
+**Consequence:** These defaults reduce trap overhead only. They do not remove
+proot's path/exec translation; native-userland work remains out of scope here.
+On the 2026-12-15 clean run the desktop inherited the tunables and `brazo-doctor`
+passed, but the tablet was under memory/background load and the A/B was noisy:
+five paired runs showed lower median `pthread create+join` with the tunables
+(805 µs vs 948 µs) and no clear difference in `stat`, `open` or `fork+exec`;
+file operations were within noise. Keep them as low-risk defaults and repeat
+the comparison on an idle device. Export a different `GLIBC_TUNABLES` in
+`~/.config/brazo/session.env` to override them.
 
 ### Left Alt is the window-manager modifier (`Mod1`)
 
@@ -134,6 +188,12 @@ versus roughly 65 FPS on llvmpipe.
 - The overlay is only offered when `/dev/kgsl-3d0` exists and `brazo-mesa` is
   installed.
 
+**Testing note (2026-12-15):** with the `debian_testing` overlay, `glxinfo`
+reports `Adreno (TM) 810`, Mesa 27.0.0 and `Accelerated: yes`, and Kitty/Xfce4
+windows render. `picom` 13's `xrender` backend turns the root background black
+in KGSL mode (its `glx` backend exits), so `apply_kgsl` defaults `BRAZO_PICOM=0`;
+shadows/transparency are off unless overridden in `session.env`.
+
 ### The tablet runs at 1600x1024
 
 **Decision:** The validated tablet session uses 1600x1024. The installer default
@@ -205,6 +265,22 @@ not start. Running the same binary with `--no-sandbox` opened Helium normally.
 the wrapper keeps GPU enabled; in llvmpipe/safe sessions it disables Chromium's
 GPU process, which is unstable there. Helium is beta software; user data stays
 in the home directory and is not touched by uninstall.
+
+### Chromium also has a proot wrapper
+
+**Decision:** `chromium-wrapper` is installed to `/usr/local/bin/chromium` and
+`~/.local/bin/chromium`; installing Chromium from `brazo-packages` also writes a
+user-level `chromium.desktop` that runs the wrapper. It passes `--no-sandbox
+--disable-dev-shm-usage`, and `--disable-gpu` outside KGSL.
+
+**Why:** The Debian testing package installs `/usr/bin/chromium` and a desktop
+entry pointing straight at it. Launching that entry under proot died with
+`Trace/breakpoint trap` and `zygote_linux.cc: write: Broken pipe`. The wrapper
+opens Chromium 156 with the session's KGSL GPU path. The no-sandbox warning bar
+is expected, as with Helium and VS Code.
+
+**Consequence:** Removal deletes the wrapper, user desktop entry and manifest
+entry while keeping `~/.config/chromium` and `~/.cache/chromium` user data.
 
 ### The root package menu is a Termux shortcut; Settings is a desktop entry
 
@@ -379,7 +455,10 @@ palette fragments. WezTerm/Ghostty stay unthemed/manual until an adapter exists.
 
 ## Testing and operations
 
-- The non-device suite (currently 209 tests) covers argument parsing, the
+- The desktop session's `PATH` and `.bashrc` include `~/.local/share/mise/shims`
+  so the toolchain phase's Node, npm/npx, pnpm and Python work without the
+  optional dotfiles activation.
+- The non-device suite (currently 241 tests) covers argument parsing, the
   `dev` alias, non-TTY wizard bypass, dotfiles default-off/post-install
   placement, `--with-dotfiles`, `--dotfiles-only`, theme generation (including
   conditional Alacritty fragments), the catalog shape, Awesome patching
@@ -398,7 +477,8 @@ palette fragments. WezTerm/Ghostty stay unthemed/manual until an adapter exists.
 ## Known limits and deferred work
 
 - Proot process startup remains slow for Electron/Chromium. GPU acceleration
-  fixes rendering, not cold process startup.
+  fixes rendering, not cold process startup. The proot upgrade and session
+  glibc tunables cut some traps; they do not remove path/exec translation.
 - The KGSL Mesa overlay is a development build and can be overwritten by distro
   upgrades; re-run `brazo-mesa --install`.
 - Termux:Widget still creates a short-lived terminal tab per tap.

@@ -47,7 +47,8 @@ wizard_profile_label() {
 wizard_distro_label() {
   case $DISTRO in
     arch) printf 'Arch Linux ARM' ;;
-    *) printf 'Debian 13' ;;
+    debian) printf 'Debian 13 (trixie, stable)' ;;
+    *) printf 'Debian testing (forky)' ;;
   esac
 }
 
@@ -192,9 +193,13 @@ wizard_system_screen() {
 
     case $choice in
       Distribution)
-        value=$(tui_menu "Distribution" "Debian 13 (recommended)" "Arch Linux ARM") || continue
+        value=$(tui_menu "Distribution" \
+          "Debian testing (recommended)" \
+          "Debian 13 (stable)" \
+          "Arch Linux ARM") || continue
         case $value in
-          Debian*) DISTRO=debian ;;
+          "Debian testing"*) DISTRO=debian-testing ;;
+          "Debian 13"*) DISTRO=debian ;;
           Arch*) DISTRO=arch ;;
         esac
         if (( ! WIZ_NAME_TOUCHED )); then

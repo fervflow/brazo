@@ -15,6 +15,8 @@ BRAZO_HAS_KGSL=0
 BRAZO_PD_VERSION=unknown
 BRAZO_PD_MAJOR=0
 BRAZO_PD_MINOR=0
+BRAZO_PROOT_VERSION=unknown
+BRAZO_PROOT_MIN_VERSION=5.1.107.104
 
 detect_all() {
   BRAZO_ARCH=$(uname -m 2>/dev/null || printf unknown)
@@ -64,10 +66,24 @@ detect_all() {
       BRAZO_PD_MINOR=${BASH_REMATCH[2]}
     fi
   fi
+
+  if have proot; then
+    BRAZO_PROOT_VERSION=$(proot --version 2>&1 |
+      grep -oE '[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1 || true)
+    [[ -n $BRAZO_PROOT_VERSION ]] || BRAZO_PROOT_VERSION=unknown
+  fi
 }
 
 pd_is_modern() {
   (( BRAZO_PD_MAJOR > 5 || (BRAZO_PD_MAJOR == 5 && BRAZO_PD_MINOR >= 11) ))
+}
+
+proot_is_current() {
+  local first
+  [[ $BRAZO_PROOT_VERSION =~ ^[0-9]+(\.[0-9]+)+$ ]] || return 1
+  first=$(printf '%s\n%s\n' "$BRAZO_PROOT_MIN_VERSION" "$BRAZO_PROOT_VERSION" |
+    sort -V | head -n1)
+  [[ $first == "$BRAZO_PROOT_MIN_VERSION" ]]
 }
 
 phantom_state() {
@@ -139,6 +155,7 @@ Termux:X11 app:$([[ $BRAZO_HAS_X11_APP == 1 ]] && printf ' yes' || printf ' no')
 Termux widget: $([[ $BRAZO_HAS_WIDGET_APP == 1 ]] && printf yes || printf no)
 KGSL node:     $([[ $BRAZO_HAS_KGSL == 1 ]] && printf '/dev/kgsl-3d0' || printf none)
 proot-distro:  $BRAZO_PD_VERSION
+proot:         $BRAZO_PROOT_VERSION
 phantom:       $(phantom_state)
 EOF
 }

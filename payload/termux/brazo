@@ -9,7 +9,7 @@ if [[ -r $CONFIG ]]; then
   . "$CONFIG"
 fi
 
-BRAZO_DISTRO="${BRAZO_DISTRO:-brazo-debian}"
+BRAZO_DISTRO="${BRAZO_DISTRO:-brazo-debian-testing}"
 BRAZO_USER="${BRAZO_USER:-brazo}"
 BRAZO_DPI="${BRAZO_DPI:-120}"
 BRAZO_GPU_MODE="${OVERRIDE_GPU_MODE:-${BRAZO_GPU_MODE:-auto}}"

@@ -217,6 +217,14 @@ preflight_soft() {
     add_preflight_warning "proot-distro $BRAZO_PD_VERSION is older than 5.11; the Arch tarball path needs a modern version"
   fi
 
+  if have proot; then
+    if [[ $BRAZO_PROOT_VERSION == unknown ]]; then
+      add_preflight_warning "could not read the proot version; run pkg upgrade so it is at least $BRAZO_PROOT_MIN_VERSION"
+    elif ! proot_is_current; then
+      add_preflight_warning "proot $BRAZO_PROOT_VERSION is older than $BRAZO_PROOT_MIN_VERSION; run pkg upgrade to stop unnecessary syscall traps under proot-distro"
+    fi
+  fi
+
   if (( ! BRAZO_HAS_KGSL )); then
     add_preflight_warning "no usable /dev/kgsl-3d0; the session will use llvmpipe"
   fi
@@ -258,7 +266,10 @@ phase_termux() {
 
   run pkg update -y
   run pkg install -y x11-repo
-  run pkg install -y termux-x11-nightly proot-distro pulseaudio
+  run pkg install -y termux-x11-nightly proot-distro pulseaudio proot
+  # proot 5.1.107.104 fixes kompat over-trapping when proot-distro passes
+  # --kernel-release; upgrade only proot instead of the whole Termux system.
+  run apt-get install -y --only-upgrade proot
   run pkg install -y git curl wget tar unzip xz-utils jq nano
 
   if (( ! SKIP_STORAGE )) && [[ ! -d $HOME/storage ]]; then
@@ -326,11 +337,14 @@ phase_distro() {
     fi
   fi
 
-  if [[ $DISTRO == debian ]]; then
-    if pd_is_modern; then
-      run proot-distro install --name "$NAME" debian:trixie
+  if [[ $DISTRO == debian || $DISTRO == debian-testing ]]; then
+    local image=debian:trixie
+    [[ $DISTRO == debian-testing ]] && image=debian:testing
+    if pd_is_modern || (( DRY_RUN )); then
+      run proot-distro install --name "$NAME" "$image"
     else
-      [[ $NAME == debian ]] || die "proot-distro $BRAZO_PD_VERSION cannot name a Debian container; use --name debian"
+      [[ $DISTRO == debian && $NAME == debian ]] ||
+        die "proot-distro $BRAZO_PD_VERSION is too old for $DISTRO; use --name debian with --distro debian or upgrade proot-distro"
       run proot-distro install debian
     fi
   else
@@ -549,7 +563,8 @@ phase_launcher() {
   config=$(cat <<EOF
 # brazo configuration (generated)
 BRAZO_DISTRO=$NAME
-BRAZO_DISTRO_FAMILY=$DISTRO
+BRAZO_DISTRO_ID=$DISTRO
+BRAZO_DISTRO_FAMILY=$(distro_family)
 BRAZO_USER=$USER_NAME
 BRAZO_RESOLUTION=$RESOLUTION
 BRAZO_DPI=$DPI
